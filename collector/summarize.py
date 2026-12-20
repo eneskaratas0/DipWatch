@@ -226,12 +226,24 @@ def _json_iste(client, ayar, sistem, icerik, sema, max_tokens=4000):
 
 
 def _haber_metni(haberler):
-    satir = []
+    # Aynı başlığı bir kez ilet, farklı açıklamaları ve kaynak adlarını sakla.
+    gruplar = {}
     for h in haberler:
-        s = f"- [{h['kaynak']}] {h['baslik']}"
-        if h["ozet"] and h["ozet"] != h["baslik"]:
-            s += f"\n  {h['ozet'][:400]}"
-        satir.append(s)
+        baslik = " ".join(h["baslik"].split())
+        grup = gruplar.setdefault(baslik, {})
+        aciklama = h["ozet"] or ""
+        if aciklama == baslik:
+            aciklama = ""
+        kaynaklar = grup.setdefault(aciklama[:400], [])
+        if h["kaynak"] not in kaynaklar:
+            kaynaklar.append(h["kaynak"])
+    satir = []
+    for baslik, grup in gruplar.items():
+        for i, (aciklama, kaynaklar) in enumerate(grup.items()):
+            s = f"- [{', '.join(kaynaklar)}] {baslik if not i else '(aynı başlık)'}"
+            if aciklama:
+                s += f"\n  {aciklama}"
+            satir.append(s)
     return "\n".join(satir)
 
 

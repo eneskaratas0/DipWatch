@@ -88,9 +88,14 @@ olduğu için GitHub'a gönderilmez; `git status` çıktısında görünmemesi g
 ## Nasıl çalışır
 
 1. **Çekme**: 94 besleme paralel çekilir. Google News üzerinden gelenlerde başlıktaki " - Yayın" eki temizlenir.
-   Linkler izleme parametrelerinden arındırılır. Üç düzeyde tekrar/çöp ayıklanır: aynı link ikinci kez eklenmez;
-   aynı kaynaktan normalize edilmiş aynı başlık da eklenmez (Google News bazen aynı haberi farklı yönlendirme
-   kimlikleriyle iki kez döndürür); kariyer/hakkımızda/abonelik/künye sayfaları gibi haber olmayan satırlar
+   Aynı bağlantı ikinci kez eklenmez. Aynı yayının son 14 günlük kayıtlarında ve geçerli turda
+   başlıklar karşılaştırılır. En az altı kelimelik başlıklarda “Breaking:” ve “Son dakika:” gibi
+   ön ekler göz ardı edilir. DW, The Hindu, SCMP ve TRT Haber için belirli URL biçimlerinde
+   makale kimliği de karşılaştırılır. Bağlantı, makale ve başlık tekrarları ayrı sayılır.
+   Farklı yayıncıların aynı başlığı taşıyan haberleri korunur. Özetleme girdisinde aynı başlık
+   tek kez yazılır, her yayıncının adı ve farklı açıklamaların ilk 400 karakteri korunur.
+   Bu düzenleme kaynak sayısını değiştirmez. Aynı başlık bağımsız teyit anlamına gelmez.
+   Kariyer/hakkımızda/abonelik/künye sayfaları gibi haber olmayan satırlar
    (`fetch.gecersiz_baslik_mi`) hiç haber sayılmaz. Kaynağa özel ek kurallar `sources.yaml`'da o kaynağın
    `haric:` listesine regex olarak eklenebilir. Her haber, başlık kalıbından ("Explainer: ...", "... - live")
    `haber` / `analiz` / `canli` içerik türü etiketi de alır (olay sayfasında diğer kaynağın yanında görünür).

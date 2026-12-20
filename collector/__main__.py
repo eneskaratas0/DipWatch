@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import ceviri, cluster, db, export, fetch, gunluk, summarize, telegram
+from . import ceviri, cluster, db, export, fetch, gunluk, summarize, telegram, tekrar
 from .config import KOK, Ayarlar, kaynaklari_yukle
 
 log = logging.getLogger("dipwatch")
@@ -119,29 +119,14 @@ def tur(ayar: Ayarlar, client=None, gom=None, bot=None):
         kaynaklar = kaynaklari_yukle(ayar.kaynak_dosyasi)
         sonuclar = fetch.hepsini_cek(kaynaklar, ayar.paralel, ayar.zaman_asimi)
 
-        # 1) Yeni haberleri ayıkla: aynı link'i (linkten) ya da aynı kaynaktan normalize edilmiş aynı
-        # başlığı (ör. Google News'in aynı haberi farklı yönlendirme kimlikleriyle iki kez döndürmesi)
-        # ikinci kez eklemez. Başlık tekrarı denetimi son 14 gündeki haberlerle sınırlı: bir kaynağın aynı
-        # başlığı aylar sonra yeniden kullanması (ör. yıl dönümü haberleri) farklı bir haber sayılsın.
         yeni = []
-        gorulen_link, gorulen_baslik = set(), set()
-        tekrar_sinir = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
+        sinir = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
+        filtre = tekrar.Ayiklayici(con, sinir)
         for k, haberler, hata in sonuclar:
             feed_durumu_yaz(con, k, len(haberler), hata)
-            for h in haberler:
-                if h["link"] in gorulen_link:
-                    continue
-                gorulen_link.add(h["link"])
-                if con.execute("SELECT 1 FROM haber WHERE link=?", (h["link"],)).fetchone():
-                    continue
-                anahtar = (h["kaynak"], h["baslik_norm"])
-                if anahtar in gorulen_baslik:
-                    continue
-                if con.execute("SELECT 1 FROM haber WHERE kaynak=? AND baslik_norm=? AND yayin>=?",
-                               (h["kaynak"], h["baslik_norm"], tekrar_sinir)).fetchone():
-                    continue
-                gorulen_baslik.add(anahtar)
-                yeni.append(h)
+            yeni.extend(h for h in haberler if filtre.kabul(h))
+        log.info("Atlanan tekrarlar: bağlantı=%d makale=%d başlık=%d",
+                 filtre.sayilar["link"], filtre.sayilar["makale"], filtre.sayilar["baslik"])
         yeni.sort(key=lambda h: h["yayin"])
 
         # 2) Olaylara grupla
@@ -231,7 +216,9 @@ def yeniden_grupla(ayar: Ayarlar, saat: int | None = None, client=None, gom=None
         # 1) Pencere içindeki tam tekrarları (aynı kaynak + normalize başlık) at: en eskisi kalır.
         gorulen, silinecek = set(), []
         for r in pencere:
-            anahtar = (r["kaynak"], r["baslik_norm"])
+            if not r["baslik_norm"]:
+                continue
+            anahtar = (r["kaynak"], r["baslik_norm"], tekrar.baslik_anahtari(r["baslik"]))
             if anahtar in gorulen:
                 silinecek.append(r["id"])
             else:

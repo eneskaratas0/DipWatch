@@ -17,7 +17,7 @@ from .gunluk import hata_turu
 UA = "Mozilla/5.0 (compatible; DipWatch/0.2; +haber-izleme)"
 _ETIKET = re.compile(r"<[^>]+>")
 GN_MIN_KELIME = 4
-_IZLEME = re.compile(r"^(utm_|fbclid|gclid|at_|cmpid|ocid)")
+_IZLEME = re.compile(r"^(utm_|at_|(?:fbclid|gclid|cmpid|ocid|msclkid|dclid|igshid|mc_cid|mc_eid)$)", re.I)
 
 # Haber değil: kariyer/hakkımızda/abonelik/ekip gibi kurumsal sayfalar (başlık başıyla eşleşir,
 # "jobs at risk..." ya da "AB üyelik müzakereleri" gibi gerçek haberleri yanlışlıkla elemesin diye
