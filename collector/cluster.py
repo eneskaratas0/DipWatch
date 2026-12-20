@@ -158,14 +158,15 @@ class Gruplayici:
 
 
 def olay_sayaclarini_guncelle(con, olay_idler):
-    for oid in olay_idler:
-        con.execute(
-            """UPDATE olay SET
-                 haber_sayisi = (SELECT COUNT(*) FROM haber WHERE olay_id = :o),
-                 kaynak_sayisi = (SELECT COUNT(DISTINCT kaynak) FROM haber WHERE olay_id = :o),
-                 olusma = (SELECT MIN(yayin) FROM haber WHERE olay_id = :o),
-                 guncelleme = (SELECT MAX(yayin) FROM haber WHERE olay_id = :o)
-               WHERE id = :o""", {"o": oid})
+    if not olay_idler:
+        return
+    con.executemany(
+        """UPDATE olay SET (haber_sayisi, kaynak_sayisi, olusma, guncelleme) = (
+               SELECT COUNT(*), COUNT(DISTINCT kaynak), MIN(yayin), MAX(yayin)
+               FROM haber WHERE olay_id = :o
+           ) WHERE id = :o""",
+        ({"o": oid} for oid in olay_idler),
+    )
 
 
 def kok_olay(con, oid: int) -> int:

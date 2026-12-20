@@ -40,6 +40,18 @@ CREATE TABLE IF NOT EXISTS feed_durum (
 """
 
 
+# Apply after column migrations so older databases can open safely.
+INDEKSLER = """
+CREATE INDEX IF NOT EXISTS haber_kaynak_baslik ON haber(kaynak, baslik_norm);
+CREATE INDEX IF NOT EXISTS olay_aktif_zaman ON olay(guncelleme DESC) WHERE birlesti IS NULL;
+CREATE INDEX IF NOT EXISTS olay_ozet_sira ON olay(kaynak_sayisi DESC, guncelleme DESC)
+    WHERE birlesti IS NULL AND haber_sayisi != ozet_haber_sayisi;
+CREATE INDEX IF NOT EXISTS olay_ceviri_sira ON olay(kaynak_sayisi DESC, guncelleme DESC)
+    WHERE birlesti IS NULL AND tr_ozet IS NULL AND ozet_turu IS NULL;
+CREATE INDEX IF NOT EXISTS haber_vektor_eksik ON haber(id) WHERE vektor IS NULL;
+"""
+
+
 def baglan(yol: Path) -> sqlite3.Connection:
     yol.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(yol)
@@ -55,5 +67,5 @@ def baglan(yol: Path) -> sqlite3.Connection:
         con.execute("ALTER TABLE haber ADD COLUMN icerik_turu TEXT DEFAULT 'haber'")
     if "ozet_turu" not in {r[1] for r in con.execute("PRAGMA table_info(olay)")}:
         con.execute("ALTER TABLE olay ADD COLUMN ozet_turu TEXT")
-    con.execute("CREATE INDEX IF NOT EXISTS haber_kaynak_baslik ON haber(kaynak, baslik_norm)")
+    con.executescript(INDEKSLER)
     return con
