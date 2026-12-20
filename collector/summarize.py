@@ -114,17 +114,17 @@ class UcretsizIstemci:
                 with urllib.request.urlopen(istek, timeout=90) as r:
                     yanit = json.load(r)
             except urllib.error.HTTPError as e:
-                ayrinti = e.read()[:300].decode("utf-8", "replace")
+                e.close()
                 if e.code == 429:
                     # Günlük kota mı dakikalık sınır mı ayırt etmek sağlayıcıya göre değişiyor;
                     # 15 dk dinlendirmek ikisinde de kotayı boşa harcamaz.
                     self._dinlen[ad] = time.time() + 900
                     log.warning("%s kota/hız sınırı (429); 15 dk dinlendiriliyor", ad)
                 else:
-                    log.warning("%s isteği başarısız (%s): %s", ad, e.code, ayrinti)
+                    log.warning("%s isteği başarısız (HTTP %s)", ad, e.code)
                 continue
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
-                log.warning("%s geçici hata: %s", ad, e)
+                log.warning("%s geçici hata: %s", ad, type(e).__name__)
                 continue
             try:
                 metin = yanit["choices"][0]["message"]["content"]
@@ -184,7 +184,7 @@ def _json_iste(client, ayar, sistem, icerik, sema, max_tokens=4000):
         try:
             veri = json.loads(metin)
         except json.JSONDecodeError as e:
-            log.warning("LLM yanıtı JSON olarak ayrıştırılamadı: %s", e)
+            log.warning("LLM yanıtı JSON olarak ayrıştırılamadı: %s", type(e).__name__)
             return None
         if not _sema_uygun(veri, sema):
             log.warning("LLM yanıtı şemaya uymuyor; atlandı")
@@ -207,10 +207,10 @@ def _json_iste(client, ayar, sistem, icerik, sema, max_tokens=4000):
         return None
     except (anthropic.BadRequestError, anthropic.AuthenticationError, anthropic.PermissionDeniedError,
             anthropic.NotFoundError) as e:
-        log.error("Claude isteği reddedildi: %s", e)
+        log.error("Claude isteği reddedildi: %s", type(e).__name__)
         return None
     except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
-        log.warning("Claude geçici hata: %s", e)
+        log.warning("Claude geçici hata: %s", type(e).__name__)
         return None
     if r.stop_reason == "refusal":
         log.warning("Claude isteği reddetti")
@@ -221,7 +221,7 @@ def _json_iste(client, ayar, sistem, icerik, sema, max_tokens=4000):
     try:
         return json.loads(metin)
     except json.JSONDecodeError as e:
-        log.warning("Claude yanıtı JSON olarak ayrıştırılamadı: %s", e)
+        log.warning("Claude yanıtı JSON olarak ayrıştırılamadı: %s", type(e).__name__)
         return None
 
 

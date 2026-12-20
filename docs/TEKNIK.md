@@ -42,7 +42,12 @@ devam edilir. Ücretsiz katmanların kotası sınırlı ve Google zaman zaman de
 AI Studio'daki proje sayfasında görünür. Kota dolunca kalan olaylar özetsiz listelenir ve bir sonraki turda
 yeniden denenir. Ücretsiz kotayı korumak için Gemini/Groq ile diller arası birleştirme yalnızca gömme
 modeliyle yapılır (`DIPWATCH_LLM_BIRLESTIRME=1` ile LLM'e de açılabilir). Google ücretsiz katmandaki
-istekleri modellerini geliştirmek için kullanabilir; burada gönderilen yalnızca herkese açık haber başlıkları.
+istekleri modellerini geliştirmek için kullanabilir. Özetleme için seçilen sağlayıcıya olay başına
+en fazla 25 haberin kaynak adı, başlığı ve varsa başlıktan farklı RSS özetinin ilk 400 karakteri
+gönderilir. LLM ile olay birleştirme etkinse olay kimlikleri ve örnek başlıklar da gönderilir.
+Yedek çeviri servislerine Türkçe olmayan haberin seçilen başlığı ve varsa farklı RSS özetinin
+ilk 450 karakteri iletilir. MyMemory kullanıldığında `MYMEMORY_EMAIL`
+tanımlıysa bu adres de istek URL'sine eklenir.
 
 **Son yedek: ücretsiz çeviri.** Hiç LLM anahtarı yoksa ya da hepsinin kotası dolduysa, özeti olmayan olaylarda
 temsilci haberin başlığı ve kısa açıklaması Türkçeye çevrilir (`collector/ceviri.py`). Servisler sırayla denenir,

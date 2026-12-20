@@ -149,14 +149,18 @@ class Bot:
                     return json.load(yanit)["result"]
             except urllib.error.HTTPError as h:
                 try:
-                    govde = json.loads(h.read() or b"{}")
-                except ValueError:
+                    with h:
+                        govde = json.loads(h.read(16384) or b"{}")
+                except (ValueError, OSError):
                     govde = {}
-                bekle = govde.get("parameters", {}).get("retry_after")
-                if h.code == 429 and bekle is not None and deneme < 2:  # Telegram hız sınırı
+                params = govde.get("parameters") if isinstance(govde, dict) else None
+                bekle = params.get("retry_after") if isinstance(params, dict) else None
+                if h.code == 429 and type(bekle) is int and 0 <= bekle <= 60 and deneme < 2:
                     time.sleep(bekle + 1)
                     continue
-                raise RuntimeError(f"Telegram {metod}: {h.code} {govde.get('description', '')}") from None
+                raise RuntimeError(f"Telegram {metod}: {h.code}") from None
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise RuntimeError(f"Telegram {metod}: {type(exc).__name__}") from None
 
     def gonder(self, metin: str, yanitlanan: int | None = None) -> int:
         p = {"chat_id": self.chat_id, "text": metin, "parse_mode": "HTML",
@@ -220,7 +224,7 @@ def bildir(con, ayar, bot=None, kurallar: Kurallar | None = None, bekleme: float
         try:
             mid = bot.gonder(metin, yanitlanan=k["mesaj_id"] if k else None)
         except Exception as h:
-            log.warning("Telegram mesajı gönderilemedi (olay %s): %s", o["id"], h)
+            log.warning("Telegram mesajı gönderilemedi (olay %s): %s", o["id"], type(h).__name__)
             break  # ağ / anahtar sorunu: kalanlar bir sonraki tura
         con.execute("INSERT OR REPLACE INTO bildirim (olay_id, kaynak_sayisi, mesaj_id, zaman) VALUES (?,?,?,?)",
                     (o["id"], o["kaynak_sayisi"], (k["mesaj_id"] if k and k["mesaj_id"] else mid), simdi))

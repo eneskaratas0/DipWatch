@@ -170,8 +170,8 @@ Security, The Record, CISA, Ars Technica; see [`teknoloji/kaynaklar.yaml`](tekno
 - **Copyright:** full article text is neither copied nor republished. Only the headline, a short description and a
   link to the original article are used; the reader is always sent to the source.
 - **Attribution:** every summary clearly shows the outlets and links it is based on.
-- **Personal data:** no user or personal data is collected; only publicly available news headlines are processed. The
-  content sent to free LLM tiers is likewise limited to these public headlines and descriptions.
+- **Data sharing:** Summarization providers receive source names, headlines and short descriptions.
+  The [technical guide](docs/TEKNIK.md) also covers translation and event matching.
 - **Respecting access rules:** for sites that block automated access, protections are not circumvented; an open channel
   such as Google News is used instead.
 - **Neutrality:** the summarization instructions require neutral language and require differences in narrative

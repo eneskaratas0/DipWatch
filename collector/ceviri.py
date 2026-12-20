@@ -88,10 +88,10 @@ def cevir(metin: str, kaynak_dil: str = "") -> str | None:
             sonuc = fonksiyon(metin, kaynak_dil)
         except Engellendi as e:
             _dinlen[ad] = time.time() + _DINLEN_SANIYE
-            log.warning("çeviri: %s kullanılamıyor (%s); 1 saat dinlendiriliyor", ad, e)
+            log.warning("çeviri: %s kullanılamıyor (%s); 1 saat dinlendiriliyor", ad, type(e).__name__)
             continue
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError, IndexError, TypeError) as e:
-            log.warning("çeviri: %s hatası: %s", ad, e)
+            log.warning("çeviri: %s hatası: %s", ad, type(e).__name__)
             continue
         if sonuc:
             return sonuc.strip()

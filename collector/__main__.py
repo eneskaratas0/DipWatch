@@ -181,8 +181,8 @@ def tur(ayar: Ayarlar, client=None, gom=None, bot=None):
         if bot is not False:
             try:
                 bildirilen = telegram.bildir(con, ayar, bot)
-            except Exception:
-                log.exception("Telegram bildirimi başarısız; bir sonraki turda yeniden denenecek")
+            except Exception as exc:
+                log.error("Telegram bildirimi başarısız; bir sonraki turda yeniden denenecek (%s)", type(exc).__name__)
         hatali = sum(1 for _, _, h in sonuclar if h)
         log.info("feed: %d/%d çalıştı · yeni haber: %d · yeni olay: %d · gömme ile birleşen: %d · LLM ile birleşen: %d"
                  " · özetlenen: %d · çevirisi yazılan: %d · dışa aktarılan olay: %d · Telegram mesajı: %d",

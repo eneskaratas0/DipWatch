@@ -163,8 +163,8 @@ Security, The Record, CISA, Ars Technica; bkz. [`teknoloji/kaynaklar.yaml`](tekn
 - **Telif:** haberlerin tam metni kopyalanmaz, yeniden yayımlanmaz. Yalnızca başlık, kısa açıklama ve özgün habere
   link kullanılır; okur her zaman kaynağa yönlendirilir.
 - **Kaynak gösterme:** her özet, dayandığı yayın kuruluşlarını ve linkleri açıkça gösterir.
-- **Kişisel veri:** kullanıcı verisi ya da kişisel veri toplanmaz; yalnızca herkese açık haber başlıkları işlenir.
-  Ücretsiz LLM katmanlarına gönderilen içerik de yalnızca bu herkese açık başlık ve açıklamalardır.
+- **Veri paylaşımı:** Özetleme servislerine kaynak adı, haber başlığı ve kısa açıklama gönderilir.
+  [Teknik belgede](docs/TEKNIK.md) çeviri ve olay birleştirme için paylaşılan bilgiler de açıklanır.
 - **Erişim kurallarına saygı:** bot korumasıyla erişimi engelleyen sitelerde koruma atlatılmaz, Google News gibi açık
   bir kanal kullanılır.
 - **Tarafsızlık:** özet talimatı tarafsız dil ister ve kaynaklar arasındaki anlatı farklarının gizlenmeden
