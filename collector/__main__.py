@@ -144,7 +144,7 @@ def tur(ayar: Ayarlar, client=None, gom=None, bot=None):
         yeni.sort(key=lambda h: h["yayin"])
 
         # 2) Olaylara grupla
-        g = cluster.Gruplayici(con, ayar)
+        g = cluster.Gruplayici(con, ayar) if yeni else None
         simdi = datetime.now(timezone.utc).isoformat(timespec="seconds")
         degisen, acilan = set(), []
         for h in yeni:

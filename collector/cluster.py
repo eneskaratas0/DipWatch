@@ -45,7 +45,7 @@ def _normalle(w: str) -> str:
 
 def ayirt_edici(metin: str) -> set[str]:
     """Rakam içeren ya da cümle içinde büyük harfle başlayan (özel isim olması muhtemel) terimler;
-    kelimeler() ile aynı normalizasyonla. _vektor()'da bunlara ekstra ağırlık verilir."""
+    kelimeler() ile aynı normalizasyonla. _tf()'da bunlara ekstra ağırlık verilir."""
     sonuc = set()
     for w in _KELIME_HAM.findall(metin):
         if not (any(c.isdigit() for c in w) or w[0].isupper()):
@@ -80,7 +80,7 @@ class Gruplayici:
         simdi = datetime.now(timezone.utc)
         idf_sinir = (simdi - timedelta(hours=ayar.idf_penceresi_saat)).isoformat()
         olay_sinir = (simdi - timedelta(hours=ayar.olay_penceresi_saat)).isoformat()
-        satirlar = con.execute("SELECT baslik, ozet FROM haber WHERE yayin >= ?", (idf_sinir,)).fetchall()
+        satirlar = con.execute("SELECT baslik, ozet FROM haber WHERE yayin >= ?", (idf_sinir,))
         self.df, self.n = Counter(), 0
         for s in satirlar:
             self._df_ekle(belge(s))
@@ -95,21 +95,29 @@ class Gruplayici:
                 liste.append((belge(s), belge_ayirt_edici(s)))
         self.olaylar: dict[int, deque] = {oid: deque(kayit, maxlen=PENCERE_N) for oid, kayit in gecici.items()}
 
+        self._olay_tf = {oid: self._tf(kayit) for oid, kayit in self.olaylar.items()}
+
     def _df_ekle(self, terimler):
         self.n += 1
         self.df.update(set(terimler))
 
-    def _vektor(self, kayitlar) -> dict:
-        """kayitlar: (terimler, ayırt_edici_terimler) çiftlerinin listesi/deque'si."""
+    @staticmethod
+    def _tf(kayitlar):
+        # Yalnızca olayın haberleri değiştiğinde yenilenir. IDF her haberde değişir.
         sayac = Counter()
         ayirt = set()
         for terimler, ayirt_terimler in kayitlar:
             sayac.update(terimler)
             ayirt |= ayirt_terimler
+        return {t: (AYIRT_CARPAN if t in ayirt else 1.0) * (1 + math.log(c))
+                for t, c in sayac.items()}
+
+    def _vektor(self, tf, idf):
         v = {}
-        for t, c in sayac.items():
-            agirlik = AYIRT_CARPAN if t in ayirt else 1.0
-            v[t] = agirlik * (1 + math.log(c)) * math.log((1 + self.n) / (1 + self.df[t]))
+        for t, agirlik in tf.items():
+            if t not in idf:
+                idf[t] = math.log((1 + self.n) / (1 + self.df[t]))
+            v[t] = agirlik * idf[t]
         norm = math.sqrt(sum(x * x for x in v.values())) or 1.0
         return {t: x / norm for t, x in v.items()}
 
@@ -124,10 +132,15 @@ class Gruplayici:
         terimler = belge(h)
         self._df_ekle(terimler)
         ayirt = belge_ayirt_edici(h)
-        hv = self._vektor([(terimler, ayirt)])
+        idf = {}
+        tf = self._tf([(terimler, ayirt)])
+        hv = self._vektor(tf, idf)
+        kelime_seti = set(hv)
         en_iyi, skor = None, 0.0
-        for oid, kayit in self.olaylar.items():
-            s = self._kos(hv, self._vektor(kayit))
+        for oid, olay_tf in self._olay_tf.items():
+            if kelime_seti.isdisjoint(olay_tf):
+                continue  # Ortak terim yoksa kosinüs benzerliği sıfırdır.
+            s = self._kos(hv, self._vektor(olay_tf, idf))
             if s > skor:
                 en_iyi, skor = oid, s
         esik = self.ayar.benzerlik_esigi
@@ -137,10 +150,12 @@ class Gruplayici:
             esik *= 0.5
         if en_iyi is not None and skor >= esik:
             self.olaylar[en_iyi].append((terimler, ayirt))
+            self._olay_tf[en_iyi] = self._tf(self.olaylar[en_iyi])
             return en_iyi, False
         oid = self.con.execute("INSERT INTO olay (olusma, guncelleme) VALUES (?, ?)",
                                (h["yayin"], h["yayin"])).lastrowid
         self.olaylar[oid] = deque([(terimler, ayirt)], maxlen=PENCERE_N)
+        self._olay_tf[oid] = tf
         return oid, True
 
     def birlestir_ici(self, hedef: int, kaynak: int):
@@ -152,9 +167,11 @@ class Gruplayici:
         kayit = self.olaylar.pop(kaynak, None)
         if kayit is None:
             return
+        del self._olay_tf[kaynak]
         hedef_kayit = self.olaylar.setdefault(hedef, deque(maxlen=PENCERE_N))
         for terimler, ayirt in kayit:
             hedef_kayit.append((terimler, ayirt))
+        self._olay_tf[hedef] = self._tf(hedef_kayit)
 
 
 def olay_sayaclarini_guncelle(con, olay_idler):

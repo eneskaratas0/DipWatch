@@ -37,3 +37,25 @@ class AltyapiTestleri(unittest.TestCase):
             veri = {"eslesmeler": [{"yeni": a}, {"yeni": [], "mevcut": b}, {"yeni": a, "mevcut": b}]}
             with patch.object(summarize, "_json_iste", return_value=veri):
                 self.assertEqual(summarize.birlestirme_onerileri(con, ayar, None, [a]), [(a, b)])
+
+    def test_tekrar_turunda_gruplama_yok(self):
+        _, ayar = ortam_kur()
+        ana.tur(ayar, client=False, gom=False, bot=False)
+        with patch.object(ana.cluster, "Gruplayici") as grup:
+            ana.tur(ayar, client=False, gom=False, bot=False)
+            grup.assert_not_called()
+
+    def test_birlesme_ve_pencere_sonrasi_terimler(self):
+        _, ayar = ortam_kur()
+        with closing(ana.db.baglan(ayar.veritabani)) as con:
+            g = ana.cluster.Gruplayici(con, ayar)
+            def ekle(baslik):
+                return g.ata(dict(baslik=baslik, ozet="", yayin="2026-10-01"))[0]
+
+            hedef = ekle("Berlin conference")
+            kaynak = ekle("Tokyo earthquake tsunami")
+            g.birlestir_ici(hedef, kaynak)
+            ayar.benzerlik_esigi = 0.01
+            for _ in range(ana.cluster.PENCERE_N):
+                self.assertEqual(ekle("Tokyo earthquake tsunami"), hedef)
+            self.assertNotEqual(ekle("Berlin conference"), hedef)
