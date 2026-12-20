@@ -11,6 +11,24 @@ Uluslararası siyasetteki gelişmeleri izlemek için haber toplayıcı (2. adım
 
 ## Kurulum ve çalıştırma
 
+### Windows 64 bit ve CPython 3.14
+
+PowerShell'de proje klasöründen çalıştırın. İlk komut yeni kurulum içindir.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: --require-hashes -r requirements-win-py314.lock
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -X utf8 -m collector --help
+```
+
+Kilit dosyası bu platform için doğrudan ve dolaylı bağımlılıkların sürümlerini ve SHA-256
+özetlerini içerir. Kilitli kurulumu korumak için aynı ortamda tekrar `pip install -r requirements.txt`
+çalıştırmayın. Aşağıdaki komutlarda `python` yerine `.\.venv\Scripts\python.exe` kullanın.
+Alternatif olarak geçerli oturumda `.\.venv\Scripts\Activate.ps1` ile ortamı etkinleştirin.
+
+### Diğer platformlar ve kullanım
+
 ```bash
 pip install -r requirements.txt
 cp .env.example .env                  # sonra .env içine GEMINI_API_KEY (ücretsiz) ya da ANTHROPIC_API_KEY yaz (yoksa özetler atlanır)
