@@ -13,7 +13,7 @@ def main():
     kontroller = [
         ("Paket uyumu", [*python, "pip", "check"]),
         ("Python sözdizimi", [*python, "compileall", "-q", "-f", "collector", "teknoloji",
-                              "web", "tests", "test_feeds.py", "veri_kalite.py"]),
+                              "web", "tests", "test_feeds.py", "veri_kalite.py", "kaynak_sagligi.py"]),
         ("JavaScript sözdizimi", ["node", "--check", "web/statik/filtre.js"]),
         ("Birim testleri", [*python, "unittest", "discover", "-s", "tests", "-t", ".", "-v"]),
     ]

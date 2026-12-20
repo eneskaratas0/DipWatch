@@ -76,10 +76,9 @@ def link_normalle(link: str) -> str:
     return urlunsplit((p.scheme, p.netloc.lower(), p.path.rstrip("/"), urlencode(q), ""))
 
 
-def _tarih(e) -> str:
+def kaynak_tarihi(e) -> str | None:
     t = e.get("published_parsed") or e.get("updated_parsed")
-    d = datetime(*t[:6], tzinfo=timezone.utc) if t else datetime.now(timezone.utc)
-    return d.isoformat(timespec="seconds")
+    return datetime(*t[:6], tzinfo=timezone.utc).isoformat(timespec="seconds") if t else None
 
 
 def _indir(url: str, zaman_asimi: int, deneme: int = 2) -> bytes:
@@ -132,8 +131,10 @@ def cek(k: Kaynak, zaman_asimi: int = 20):
             ozet = temizle(e.get("summary", ""))
         if gecersiz_baslik_mi(baslik) or (haric_desen and haric_desen.search(baslik)):
             continue
+        tarih = kaynak_tarihi(e)
         haberler.append(dict(link=link_normalle(link), kaynak=kaynak_adi, bolge=k.bolge,
-                             dil=k.dil, tur=k.tur, baslik=baslik, ozet=ozet, yayin=_tarih(e),
+                             dil=k.dil, tur=k.tur, baslik=baslik, ozet=ozet, kaynak_tarihi=tarih,
+                             yayin=tarih or datetime.now(timezone.utc).isoformat(timespec="seconds"),
                              baslik_norm=baslik_normalle(baslik), icerik_turu=icerik_turu(baslik)))
     return k, haberler, None
 

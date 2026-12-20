@@ -80,7 +80,7 @@ class TeknoKaynak:
 
 
 def kaynaklari_yukle(yol: Path) -> list[TeknoKaynak]:
-    veri = yaml.safe_load(open(yol, encoding="utf-8"))["kaynaklar"]
+    veri = yaml.safe_load(yol.read_text(encoding="utf-8"))["kaynaklar"]
     return [TeknoKaynak(ad=s["ad"], kategori=s.get("kategori", "otomatik"), url=s["url"],
                         yedekler=list(s.get("yedekler") or ()), haric=tuple(s.get("haric") or ()))
             for s in veri if s.get("durum") != "kapali"]
@@ -143,7 +143,10 @@ def _rss(k: TeknoKaynak, url: str, ayar: Ayar) -> list[dict]:
             continue
         ozet = e.get("summary", "")
         etiketler = [t.get("term", "") for t in e.get("tags") or ()]
-        sonuc.append(dict(link=link, baslik=baslik, ozet=ozet, yayin=fetch._tarih(e), etiketler=etiketler))
+        tarih = fetch.kaynak_tarihi(e)
+        sonuc.append(dict(link=link, baslik=baslik, ozet=ozet, kaynak_tarihi=tarih,
+                          yayin=tarih or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                          etiketler=etiketler))
     return sonuc
 
 
@@ -154,12 +157,12 @@ def _google_news(k: TeknoKaynak, y: dict, ayar: Ayar) -> list[dict]:
     _, haberler, hata = fetch.cek(gk, ayar.zaman_asimi)
     if hata:
         raise RuntimeError(hata)
-    return [dict(link=h["link"], baslik=h["baslik"], ozet="", yayin=h["yayin"], etiketler=[]) for h in haberler]
+    return [dict(link=h["link"], baslik=h["baslik"], ozet="", kaynak_tarihi=h["kaynak_tarihi"], yayin=h["yayin"], etiketler=[]) for h in haberler]
 
 
 def _kazi(k: TeknoKaynak, y: dict, ayar: Ayar) -> list[dict]:
     simdi = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    return [dict(link=h["link"], baslik=h["baslik"], ozet="", yayin=h["yayin"] or simdi, etiketler=[])
+    return [dict(link=h["link"], baslik=h["baslik"], ozet="", kaynak_tarihi=h["yayin"], yayin=h["yayin"] or simdi, etiketler=[])
             for h in kazi.kazi(y["url"], y["link_deseni"], ayar.zaman_asimi)]
 
 
@@ -203,6 +206,7 @@ def _normalle(k: TeknoKaynak, ham: list[dict], ayar: Ayar) -> list[dict]:
         ozet = ozet_kisalt(h["ozet"], ayar.ozet_uzunluk)
         sonuc.append(dict(link=fetch.link_normalle(h["link"]), kaynak=k.ad, baslik=baslik,
                           baslik_norm=fetch.baslik_normalle(baslik), ozet=ozet, yayin=yayin,
+                          kaynak_tarihi=h.get("kaynak_tarihi"),
                           kategori=kategori_belirle(k, baslik, ozet, h.get("etiketler") or ())))
     return sonuc
 
