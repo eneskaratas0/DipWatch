@@ -61,18 +61,18 @@ def kur(tmp: Path):
         ("2", "Massive leak exposes 41,000 DHS workers", "Leak.", 8, []),
     ]), encoding="utf-8")
     (tmp / "cisa.html").write_text(KAZI_HTML, encoding="utf-8")
-    t = tmp.as_posix()
+    t = tmp.as_uri()
     (tmp / "kaynaklar.yaml").write_text(f"""kaynaklar:
-  - {{ad: The Hacker News, kategori: siber_guvenlik, url: "file://{t}/thn.xml"}}
-  - {{ad: BleepingComputer, kategori: otomatik, url: "file://{t}/bc.xml"}}
-  - {{ad: Krebs on Security, kategori: siber_guvenlik, url: "file://{t}/krebs.xml"}}
-  - {{ad: Ars Technica, kategori: otomatik, url: "file://{t}/ars.xml"}}
+  - {{ad: The Hacker News, kategori: siber_guvenlik, url: "{t}/thn.xml"}}
+  - {{ad: BleepingComputer, kategori: otomatik, url: "{t}/bc.xml"}}
+  - {{ad: Krebs on Security, kategori: siber_guvenlik, url: "{t}/krebs.xml"}}
+  - {{ad: Ars Technica, kategori: otomatik, url: "{t}/ars.xml"}}
   - ad: CISA
     kategori: siber_guvenlik
-    url: "file://{t}/yok.xml"
+    url: "{t}/yok.xml"
     yedekler:
-      - {{yontem: kazi, url: "file://{t}/cisa.html", link_deseni: "/news-events/alerts/[^/?#]+$"}}
-  - {{ad: Kapalı, kategori: teknoloji, url: "file://{t}/yok.xml", durum: kapali}}
+      - {{yontem: kazi, url: "{t}/cisa.html", link_deseni: "/news-events/alerts/[^/?#]+$"}}
+  - {{ad: Kapalı, kategori: teknoloji, url: "{t}/yok.xml", durum: kapali}}
 """, encoding="utf-8")
 
 
