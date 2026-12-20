@@ -316,3 +316,29 @@ PowerShell ile son 30 satırı ve yeni kayıtları izlemek için
 ```powershell
 Get-Content .\logs\collector.log -Encoding UTF8 -Tail 30 -Wait
 ```
+
+## Aşama 06 — Otomatik kalite kontrolü
+
+Depo kökünde bağımlılıkları kurduktan sonra Node.js de PATH üzerinde olmalıdır.
+Windows PowerShell için tek komut
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m tests.kalite
+```
+
+Linux ortamında `python -X utf8 -m tests.kalite` çalıştırın. Komut pip paket
+uyumunu, Python ve JavaScript sözdizimini, unittest testlerini ve dört modülün
+çevrimdışı senaryolarını sırayla çalıştırır. Her adımın süresi en çok beş dakikadır.
+Bir hata veya zaman aşımı komutu başarısız bitirir. Canlı RSS taraması yapan
+`test_feeds.py` doğrudan çalıştırılmaz. Testler geçici veritabanları kullanır.
+
+GitHub Actions, `gh-pages` dışındaki dallara gönderimlerde ve `main` hedefli
+çekme isteklerinde Ubuntu/Python 3.12 ve Windows/Python 3.14 kontrollerini
+çalıştırır. Windows kurulumu SHA-256 kilidini kullanır. Zamanlanmış ve elle
+başlatılan çalıştırmalar yalnızca Ubuntu üzerinde kontrol edilir.
+
+`tur` işi ancak tüm kalite işleri başarılı olduğunda ve kaynak dal `main`
+olduğunda çalışır. Çekme istekleri siteyi yayımlamaz. Kalite işi depo yazma
+izni veya servis anahtarı almaz. Anahtarlar ana haber toplama adımına verilir.
+Canlı teknoloji toplaması başarısız olursa mevcut davranış korunur ve ana tur
+devam eder. Bir kontrol başarısızsa Actions sekmesinde ilgili Kalite işini açın.

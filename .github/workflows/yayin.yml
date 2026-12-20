@@ -8,29 +8,63 @@ on:
     - cron: "*/30 * * * *"
   workflow_dispatch:
   push:
+    branches-ignore: [gh-pages]
+  pull_request:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
-# Aynı veritabanı üzerinde iki tur aynı anda çalışmasın; bekleyen tur sıradakini iptal etmez.
 concurrency:
-  group: dipwatch-yayin
+  group: dipwatch-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  kalite:
+    name: Kalite (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Zamanlanmış ve elle başlatılan yayınlarda yalnızca yayın ortamını denetle.
+        os: ${{ fromJSON((github.event_name == 'push' || github.event_name == 'pull_request') && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ runner.os == 'Windows' && '3.14' || '3.12' }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-win-py314.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Linux bağımlılıkları
+        if: runner.os == 'Linux'
+        run: python -m pip install -r requirements.txt
+      - name: Windows bağımlılıkları ve SHA-256 kontrolü
+        if: runner.os == 'Windows'
+        run: >-
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-win-py314.lock
+      - name: Kilit dosyasının ana bağımlılıkları karşıladığını doğrula
+        if: runner.os == 'Windows'
+        run: python -m pip install --dry-run --no-index -r requirements.txt
+      - name: Kod, bağımlılıklar ve çevrimdışı testler
+        run: python -X utf8 -m tests.kalite
+
   tur:
+    needs: kalite
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
-      MYMEMORY_EMAIL: ${{ secrets.MYMEMORY_EMAIL }}
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
       - uses: actions/checkout@v5
 
@@ -39,7 +73,8 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - run: pip install -r requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip check
 
       # Gömme modeli (~220 MB) her turda yeniden indirilmesin.
       - uses: actions/cache@v4
@@ -62,6 +97,14 @@ jobs:
         timeout-minutes: 5
 
       - name: Tur (topla, grupla, özetle, bildir) ve siteyi oluştur
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
+          MYMEMORY_EMAIL: ${{ secrets.MYMEMORY_EMAIL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -m collector tur --site public
 
       # Yarıda kalan bir turun kilidi bir sonraki tura taşınmasın.
