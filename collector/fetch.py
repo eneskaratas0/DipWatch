@@ -11,6 +11,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import feedparser
 
 from .config import Kaynak
+from .gunluk import hata_turu
 
 UA = "Mozilla/5.0 (compatible; DipWatch/0.2; +haber-izleme)"
 _ETIKET = re.compile(r"<[^>]+>")
@@ -101,9 +102,11 @@ def cek(k: Kaynak, zaman_asimi: int = 20):
     try:
         f = feedparser.parse(_indir(k.url, zaman_asimi))
         if not f.entries and f.bozo:
-            return k, [], f"ayrıştırılamadı: {f.bozo_exception}"[:200]
+            return k, [], f"ayrıştırılamadı: {hata_turu(f.bozo_exception)}"
     except Exception as ex:  # ağ, 403, zaman aşımı...
-        return k, [], str(ex)[:200]
+        if isinstance(ex, urllib.error.HTTPError):
+            ex.close()
+        return k, [], hata_turu(ex)
 
     haric_desen = re.compile("|".join(k.haric), re.IGNORECASE) if k.haric else None
     haberler = []

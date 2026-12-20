@@ -13,6 +13,7 @@ import feedparser
 import yaml
 
 from collector import fetch
+from collector.gunluk import hata_turu
 from collector.config import Kaynak
 
 from . import kazi
@@ -178,7 +179,7 @@ def cek(k: TeknoKaynak, ayar: Ayar):
             else:
                 raise ValueError(f"bilinmeyen yöntem: {y['yontem']}")
         except Exception as ex:  # ağ, 403, ayrıştırma...
-            hatalar.append(f"{y['yontem']}: {str(ex)[:120]}")
+            hatalar.append(f"{y['yontem']}: {hata_turu(ex)}")
             continue
         if not ham:
             hatalar.append(f"{y['yontem']}: boş")

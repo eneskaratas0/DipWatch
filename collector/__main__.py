@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import ceviri, cluster, db, export, fetch, summarize, telegram
+from . import ceviri, cluster, db, export, fetch, gunluk, summarize, telegram
 from .config import KOK, Ayarlar, kaynaklari_yukle
 
 log = logging.getLogger("dipwatch")
@@ -67,6 +67,7 @@ def _gomucu(ayar):
 def feed_durumu_yaz(con, k, n, hata):
     simdi = datetime.now(timezone.utc).isoformat(timespec="seconds")
     if hata:
+        log.warning("Kaynak=%s hata=%s", k.ad, hata)
         con.execute("""INSERT INTO feed_durum (ad, url, son_deneme, ardisik_hata, hata) VALUES (?,?,?,1,?)
                        ON CONFLICT(ad) DO UPDATE SET url=excluded.url, son_deneme=excluded.son_deneme,
                        ardisik_hata=ardisik_hata+1, hata=excluded.hata""", (k.ad, k.url, simdi, hata))
@@ -219,8 +220,7 @@ def yeniden_grupla(ayar: Ayarlar, saat: int | None = None, client=None, gom=None
             con.executemany("DELETE FROM haber WHERE id=?", [(r["id"],) for r in gecersiz])
             cluster.olay_sayaclarini_guncelle(
                 con, {r["olay_id"] for r in gecersiz if r["olay_id"] is not None})
-            log.info("haber olmayan %d satır silindi: %s", len(gecersiz),
-                     [f"[{r['kaynak']}] {r['baslik']!r}" for r in gecersiz])
+            log.info("haber olmayan %d satır silindi", len(gecersiz))
 
         sinir = (datetime.now(timezone.utc) - timedelta(hours=saat)).isoformat()
         pencere = con.execute(
@@ -325,7 +325,7 @@ def main():
     p.add_argument("--site", type=Path, nargs="?", const=KOK / "public",
                    help="her turdan sonra siteyi bu klasöre yeniden oluştur (varsayılan: public)")
     a = p.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    gunluk.kur("collector")
     ayar = Ayarlar()
     if a.kaynaklar:
         ayar.kaynak_dosyasi = a.kaynaklar
@@ -335,13 +335,13 @@ def main():
         ayar.cikti_klasoru = a.cikti
 
     if a.komut == "feed-durum":
-        return feed_durum(ayar)
+        return gunluk.calistir(a.komut, lambda: feed_durum(ayar))
     if a.komut == "yeniden-grupla":
-        return yeniden_grupla(ayar, saat=a.saat)
+        return gunluk.calistir(a.komut, lambda: yeniden_grupla(ayar, saat=a.saat))
     if a.komut == "telegram-chat-id":
-        return telegram.chat_id_bul()
+        return gunluk.calistir(a.komut, lambda: telegram.chat_id_bul())
     if a.komut == "telegram-test":
-        return telegram.test_mesaji()
+        return gunluk.calistir(a.komut, lambda: telegram.test_mesaji())
 
     def tur_ve_site():
         tur(ayar)
@@ -349,14 +349,7 @@ def main():
             from web.build import olustur
             olustur(ayar.cikti_klasoru / "events.json", a.site)
 
-    if a.komut == "tur":
-        return tur_ve_site()
-    while True:
-        try:
-            tur_ve_site()
-        except Exception:
-            log.exception("tur başarısız; bir sonrakinde yeniden denenecek")
-        time.sleep(a.aralik)
+    return gunluk.calistir("collector." + a.komut, tur_ve_site, a.aralik if a.komut == "dongu" else None)
 
 
 if __name__ == "__main__":

@@ -295,3 +295,24 @@ Proje, [OWASP Top 10](https://owasp.org/www-project-top-ten/) esas alınarak tar
 [`security-review-2026-10-08.md`](../security-review-2026-10-08.md) dosyasında. Özet: SQL sorguları parametreli,
 HTML/Telegram çıktıları `html.escape` ile kaçırılıyor, `.env` dışında hiçbir yerde anahtar yok; yüksek
 güvenilirlikli bir açık bulunmadı.
+
+## Günlükler ve hata takibi
+
+Komutlar konsola ve proje kökündeki `logs/` klasörüne UTF-8 olarak yazar.
+`collector.log`, `teknoloji.log` ve `web.log` dosyaları komuta göre ayrılır.
+`collector tur --site` ile yapılan site üretimi aynı turun kaydında yer alır.
+Her dosya 5 MiB sınırında döner ve üç eski kopya saklanır. Dosya açılamazsa
+komut konsola yazmayı sürdürür. Bu klasör Git kapsamı dışındadır.
+
+UTC zamanını, modülü, `tur=` kimliğini ve süreyi kullanarak aynı çalışmanın
+satırlarını izleyin. `durum=uyarılı` işlem tamamlanırken uyarı veya hata kaydı
+oluştuğunu gösterir. Kaynak sayısını ayrıca kontrol edin. `durum=hata` işlenemeyen
+bir hata olduğunu gösterir. Tek seferlik komut 1 ile çıkar. Döngü normal aralığı
+bekleyip yeni kimlikle devam eder. Kaynak hatalarında HTTP kodu veya hata türü
+kaydedilir. Geçmiş veritabanı kayıtları geriye dönük değiştirilmez.
+
+PowerShell ile son 30 satırı ve yeni kayıtları izlemek için
+
+```powershell
+Get-Content .\logs\collector.log -Encoding UTF8 -Tail 30 -Wait
+```

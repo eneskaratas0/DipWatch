@@ -6,8 +6,9 @@ Kullanım:
 Sonra public/index.html tarayıcıda açılabilir ya da herhangi bir statik sunucuya (GitHub Pages vb.) konabilir.
 """
 import argparse
-import logging
 from pathlib import Path
+
+from collector import gunluk
 
 from .build import KOK, olustur
 
@@ -17,8 +18,8 @@ def main():
     p.add_argument("--girdi", type=Path, default=KOK / "data" / "events.json")
     p.add_argument("--cikti", type=Path, default=KOK / "public")
     a = p.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    olustur(a.girdi, a.cikti)
+    gunluk.kur("web")
+    gunluk.calistir("web", lambda: olustur(a.girdi, a.cikti))
 
 
 if __name__ == "__main__":

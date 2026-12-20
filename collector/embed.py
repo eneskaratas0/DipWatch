@@ -38,7 +38,7 @@ def gomucu(ayar):
     except ImportError:
         log.info("fastembed kurulu değil: gömme ile birleştirme atlandı (pip install fastembed)")
     except Exception as ex:  # model indirilemedi vb.
-        log.warning("gömme modeli yüklenemedi, adım atlandı: %s", ex)
+        log.warning("gömme modeli yüklenemedi, adım atlandı: %s", type(ex).__name__)
     return None
 
 

@@ -7,17 +7,12 @@ Kullanım:
   --site eklenirse her turdan sonra public/teknoloji.html de yeniden oluşturulur.
 """
 import argparse
-import logging
-import time
 from pathlib import Path
 
-from collector import db
+from collector import db, gunluk
 from collector.config import KOK, Ayarlar
 
 from . import toplayici
-
-log = logging.getLogger("dipwatch.teknoloji")
-
 
 def _gomucu():
     """Ana toplayıcının çok dilli gömme modeli kuruluysa (fastembed) farklı kelimelerle yazılmış aynı haberi
@@ -47,9 +42,9 @@ def main():
     p.add_argument("--site", type=Path, nargs="?", const=KOK / "public",
                    help="her turdan sonra teknoloji sayfasını bu klasöre yeniden oluştur (varsayılan: public)")
     a = p.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    gunluk.kur("teknoloji")
     if a.komut == "durum":
-        return durum(a.db)
+        return gunluk.calistir("teknoloji.durum", lambda: durum(a.db))
     ayar = toplayici.Ayar()
     if a.kaynaklar:
         ayar.kaynak_dosyasi = a.kaynaklar
@@ -65,14 +60,7 @@ def main():
             from web.teknoloji import yaz
             yaz(a.cikti, a.site)
 
-    if a.komut == "tur":
-        return bir_tur()
-    while True:
-        try:
-            bir_tur()
-        except Exception:
-            log.exception("teknoloji turu başarısız; bir sonrakinde yeniden denenecek")
-        time.sleep(a.aralik)
+    return gunluk.calistir("teknoloji." + a.komut, bir_tur, a.aralik if a.komut == "dongu" else None)
 
 
 if __name__ == "__main__":
