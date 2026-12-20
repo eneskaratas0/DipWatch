@@ -287,4 +287,5 @@ def birlestirme_onerileri(con, ayar, client, yeni_olaylar: list[int]) -> list[tu
         return []
     mevcut_k = set(mevcut)
     return [(e["yeni"], e["mevcut"]) for e in sonuc["eslesmeler"]
-            if isinstance(e, dict) and e.get("yeni") in yeni and e["mevcut"] in mevcut_k and e["yeni"] != e["mevcut"]]
+            if isinstance(e, dict) and type(e.get("yeni")) is int and type(e.get("mevcut")) is int
+            and e["yeni"] in yeni and e["mevcut"] in mevcut_k and e["yeni"] != e["mevcut"]]

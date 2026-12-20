@@ -93,7 +93,7 @@ def ortam_kur(feeds=FEEDS):
     bolgeler = {}
     for anahtar, (ad, bolge, dil, _) in feeds.items():
         bolgeler.setdefault(bolge, []).append(
-            f'    - {{ad: {ad}, tur: x, dil: {dil}, yontem: rss, url: "file://{tmp.as_posix()}/{anahtar}.xml"}}')
+            f'    - {{ad: {ad}, tur: x, dil: {dil}, yontem: rss, url: "{tmp.as_uri()}/{anahtar}.xml"}}')
     for b, satirlar in bolgeler.items():
         src += [f"  {b}:"] + satirlar
     (tmp / "sources.yaml").write_text("\n".join(src), encoding="utf-8")
@@ -227,7 +227,7 @@ def test_gecersiz_baslik_filtrelenir():
     ]
     tmp = Path(tempfile.mkdtemp())
     (tmp / "feed.xml").write_text(rss("Arab News", ogeler), encoding="utf-8")
-    k = Kaynak(ad="Arab News", bolge="orta_dogu", url=f"file://{tmp.as_posix()}/feed.xml")
+    k = Kaynak(ad="Arab News", bolge="orta_dogu", url=f"{tmp.as_uri()}/feed.xml")
     _, haberler, hata = cek(k)
     assert hata is None
     assert [h["baslik"] for h in haberler] == ["Arab League, UN condemn Houthi attacks on Saudi Arabia"], haberler
@@ -397,7 +397,7 @@ def test_embed_periyodik_birlestirme():
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
     con.executescript(db.SEMA)
-    simdi = "2026-10-09T12:00:00+00:00"
+    simdi = datetime.now(timezone.utc).isoformat()
 
     def olay_ekle(oid, kaynak_sayisi, vektorler):
         con.execute("INSERT INTO olay (id, guncelleme, haber_sayisi, kaynak_sayisi) VALUES (?,?,?,?)",

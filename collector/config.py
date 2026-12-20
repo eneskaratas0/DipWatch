@@ -1,6 +1,6 @@
 """Ayarlar ve kaynak listesinin okunması."""
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
@@ -82,11 +82,11 @@ class Ayarlar:
     zaman_asimi: int = 20
     paralel: int = 16
     export_saat: int = 72
-    extra: dict = field(default_factory=dict)
 
 
 def kaynaklari_yukle(yol: Path, kapalilar: bool = False) -> list[Kaynak]:
-    veri = yaml.safe_load(open(yol, encoding="utf-8"))["bolgeler"]
+    with open(yol, encoding="utf-8") as dosya:
+        veri = yaml.safe_load(dosya)["bolgeler"]
     sonuc = []
     for bolge, liste in veri.items():
         for s in liste or []:

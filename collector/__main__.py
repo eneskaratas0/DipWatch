@@ -13,7 +13,7 @@ import argparse
 import contextlib
 import logging
 import os
-import shutil
+import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -91,14 +91,30 @@ def gomme_ile_birlestir(con, ayar, gom, adaylar, g=None) -> list[tuple[int, int]
             if g is not None:
                 g.birlestir_ici(hedef, zayif_id)
             uygulanan.append((hedef, zayif_id))
-    con.commit()
     return uygulanan
+
+
+def _birlesim_ve_ozet(con, ayar, client, acilan):
+    if client is None:
+        client = summarize.istemci()
+    if not client:
+        log.info("LLM devre dışı")
+        return 0, 0
+
+    birlesen = 0
+    if ayar.llm_birlestirme and getattr(client, "birlestirme", True):
+        for yeni_id, mevcut_id in summarize.birlestirme_onerileri(con, ayar, client, acilan):
+            hedef = cluster.kok_olay(con, mevcut_id)
+            if hedef != cluster.kok_olay(con, yeni_id):
+                cluster.birlestir(con, hedef, yeni_id)
+                birlesen += 1
+        con.commit()
+    return birlesen, summarize.ozetle(con, ayar, client)
 
 
 def tur(ayar: Ayarlar, client=None, gom=None, bot=None):
     """client / gom / bot: None ise ayarlardan oluşturulur, False ise ilgili adım atlanır."""
-    with _db_kilidi(ayar):
-        con = db.baglan(ayar.veritabani)
+    with _db_kilidi(ayar), contextlib.closing(db.baglan(ayar.veritabani)) as con:
         kaynaklar = kaynaklari_yukle(ayar.kaynak_dosyasi)
         sonuclar = fetch.hepsini_cek(kaynaklar, ayar.paralel, ayar.zaman_asimi)
 
@@ -150,23 +166,12 @@ def tur(ayar: Ayarlar, client=None, gom=None, bot=None):
         # karşılaştırılmaz (bkz. embed.birlestirme_onerileri docstring'i).
         if gom is None:
             gom = _gomucu(ayar)
-        gomme_birlesen = len(gomme_ile_birlestir(con, ayar, gom, None)) if gom else 0
+        gomme_birlesen = 0
+        if gom:
+            gomme_birlesen = len(gomme_ile_birlestir(con, ayar, gom, None))
+            con.commit()
 
-        # 4) Claude: kalan diller arası birleştirme + Türkçe özet
-        if client is None:
-            client = summarize.istemci()
-        birlesen = ozetlenen = 0
-        if client:
-            if ayar.llm_birlestirme and getattr(client, "birlestirme", True):
-                for yeni_id, mevcut_id in summarize.birlestirme_onerileri(con, ayar, client, acilan):
-                    hedef = cluster.kok_olay(con, mevcut_id)
-                    if hedef != cluster.kok_olay(con, yeni_id):
-                        cluster.birlestir(con, hedef, yeni_id)
-                        birlesen += 1
-                con.commit()
-            ozetlenen = summarize.ozetle(con, ayar, client)
-        else:
-            log.info("LLM anahtarı yok (ANTHROPIC/GEMINI/GROQ): Türkçe özet ve diller arası birleştirme atlandı")
+        birlesen, ozetlenen = _birlesim_ve_ozet(con, ayar, client, acilan)
         cevrilen = ceviri.ceviriyle_doldur(con, ayar, export._baslik_sec) if ayar.ceviri_yedek else 0
 
         n_olay = export.yaz(con, ayar)
@@ -179,35 +184,31 @@ def tur(ayar: Ayarlar, client=None, gom=None, bot=None):
             except Exception:
                 log.exception("Telegram bildirimi başarısız; bir sonraki turda yeniden denenecek")
         hatali = sum(1 for _, _, h in sonuclar if h)
-        log.info("feed: %d/%d çalıştı · yeni haber: %d · yeni olay: %d · gömme ile birleşen: %d · Claude ile birleşen: %d"
+        log.info("feed: %d/%d çalıştı · yeni haber: %d · yeni olay: %d · gömme ile birleşen: %d · LLM ile birleşen: %d"
                  " · özetlenen: %d · çevirisi yazılan: %d · dışa aktarılan olay: %d · Telegram mesajı: %d",
                  len(sonuclar) - hatali, len(sonuclar), len(yeni), len(acilan), gomme_birlesen, birlesen, ozetlenen,
                  cevrilen, n_olay, bildirilen)
-        con.close()
 
 
 def yeniden_grupla(ayar: Ayarlar, saat: int | None = None, client=None, gom=None) -> dict:
     """Son `saat` saatin (varsayılan: ayar.export_saat) haberlerini mevcut olay atamalarından
     bağımsız olarak sıfırdan gruplar: düzeltilmiş kümeleme/bölge/birleştirme mantığını MEVCUT
     veriye uygulamak için kullanılır. Önce veritabanının yedeğini alır."""
-    with _db_kilidi(ayar):
+    with _db_kilidi(ayar), contextlib.closing(db.baglan(ayar.veritabani)) as con:
         saat = saat or ayar.export_saat
-        con0 = db.baglan(ayar.veritabani)  # yoksa oluştur, şema güncellensin
-        con0.close()
         yedek = ayar.veritabani.with_name(
-            f"{ayar.veritabani.stem}.{datetime.now(timezone.utc):%Y%m%dT%H%M%S}.bak{ayar.veritabani.suffix}")
-        shutil.copy(ayar.veritabani, yedek)
+            f"{ayar.veritabani.stem}.{datetime.now(timezone.utc):%Y%m%dT%H%M%S%f}.bak{ayar.veritabani.suffix}")
+        with contextlib.closing(sqlite3.connect(yedek)) as hedef_db:
+            con.backup(hedef_db)
         log.info("yedek alındı: %s", yedek)
 
-        con = db.baglan(ayar.veritabani)
-
+        # Temizlik ve yeniden atamalar bitene kadar tek SQLite işlemi kullan.
         # 0) Bu sütunlar eklenmeden önce yazılmış eski satırları tazele: tekrar denetimi ve içerik türü
         # etiketi tüm veritabanında geçerli olsun, yalnızca yeniden gruplanan pencerede değil.
         eksik = con.execute("SELECT id, baslik FROM haber WHERE baslik_norm IS NULL").fetchall()
         con.executemany("UPDATE haber SET baslik_norm=?, icerik_turu=? WHERE id=?",
                         [(fetch.baslik_normalle(r["baslik"]), fetch.icerik_turu(r["baslik"]), r["id"])
                          for r in eksik])
-        con.commit()
 
         # 0b) "Careers at Arab News" gibi haber olmayan satırları (kariyer/hakkımızda/abonelik/künye
         # sayfaları) pencereden bağımsız olarak sil: fetch.py'deki filtre yalnızca BUNDAN SONRA çekilecek
@@ -216,10 +217,8 @@ def yeniden_grupla(ayar: Ayarlar, saat: int | None = None, client=None, gom=None
         gecersiz = [r for r in tum_satirlar if fetch.gecersiz_baslik_mi(r["baslik"])]
         if gecersiz:
             con.executemany("DELETE FROM haber WHERE id=?", [(r["id"],) for r in gecersiz])
-            con.commit()
             cluster.olay_sayaclarini_guncelle(
                 con, {r["olay_id"] for r in gecersiz if r["olay_id"] is not None})
-            con.commit()
             log.info("haber olmayan %d satır silindi: %s", len(gecersiz),
                      [f"[{r['kaynak']}] {r['baslik']!r}" for r in gecersiz])
 
@@ -239,16 +238,13 @@ def yeniden_grupla(ayar: Ayarlar, saat: int | None = None, client=None, gom=None
                 gorulen.add(anahtar)
         if silinecek:
             con.executemany("DELETE FROM haber WHERE id=?", [(i,) for i in silinecek])
-            con.commit()
         silinecek_s = set(silinecek)
         pencere = [r for r in pencere if r["id"] not in silinecek_s]
 
         # 2) Pencereyi eski olay atamalarından ayır; eski olayların sayaçları kalan (pencere dışı)
         # haberlerine göre güncellensin (Gruplayici hangi olayların hâlâ "aktif" olduğuna böyle doğru karar verir).
         con.executemany("UPDATE haber SET olay_id=NULL WHERE id=?", [(r["id"],) for r in pencere])
-        con.commit()
         cluster.olay_sayaclarini_guncelle(con, eski_olaylar)
-        con.commit()
 
         # 3) Sıfırdan kümele; her yeni olay açıldığında o anki TÜM aktif olaylarla gömme benzerliğine
         # bakılır (bkz. embed.birlestirme_onerileri). Bir birleşme olursa Gruplayici'nin bellekteki
@@ -275,7 +271,6 @@ def yeniden_grupla(ayar: Ayarlar, saat: int | None = None, client=None, gom=None
             if (i + 1) % 200 == 0:
                 log.info("yeniden-grupla: %d/%d haber kümelendi (%d yeni olay, %d gömme ile birleşti)",
                          i + 1, len(pencere), len(acilan_toplam), gomme_birlesen)
-        con.commit()
 
         # 4) Birkaç ek birleştirme turu: bir birleşme sonrası merkez değişip başka bir eşleşmeyi
         # ortaya çıkarabilir (ör. A+B birleşince C de ona yaklaşabilir).
@@ -286,19 +281,8 @@ def yeniden_grupla(ayar: Ayarlar, saat: int | None = None, client=None, gom=None
                 if not uygulanan:
                     break
 
-        # 5) Claude varsa: kalan diller arası birleştirme + özet
-        if client is None:
-            client = summarize.istemci()
-        birlesen = ozetlenen = 0
-        if client:
-            if ayar.llm_birlestirme and getattr(client, "birlestirme", True):
-                for zayif_id, guclu_id in summarize.birlestirme_onerileri(con, ayar, client, acilan_toplam):
-                    hedef = cluster.kok_olay(con, guclu_id)
-                    if hedef != cluster.kok_olay(con, zayif_id):
-                        cluster.birlestir(con, hedef, zayif_id)
-                        birlesen += 1
-                con.commit()
-            ozetlenen = summarize.ozetle(con, ayar, client)
+        con.commit()
+        birlesen, ozetlenen = _birlesim_ve_ozet(con, ayar, client, acilan_toplam)
 
         cluster.olay_sayaclarini_guncelle(con, eski_olaylar)  # artık boş kalanlar 0'a düşsün
         con.commit()
@@ -309,13 +293,12 @@ def yeniden_grupla(ayar: Ayarlar, saat: int | None = None, client=None, gom=None
         tasinan_bildirim = telegram.gecisleri_uygula(con, eski_yeni)
 
         n_olay = export.yaz(con, ayar)
-        con.close()
 
         sonuc = dict(haber=len(pencere), silinen_gecersiz=len(gecersiz), silinen_tekrar=len(silinecek),
                      yeni_olay=len(acilan_toplam), gomme_birlesen=gomme_birlesen, llm_birlesen=birlesen,
                      ozetlenen=ozetlenen, tasinan_bildirim=tasinan_bildirim, n_olay=n_olay, yedek=str(yedek))
         log.info("yeniden-grupla: %d haber (%d geçersiz, %d tekrar silindi) · %d yeni olay · gömme ile"
-                 " birleşen: %d · Claude ile birleşen: %d · özetlenen: %d · taşınan bildirim: %d"
+                 " birleşen: %d · LLM ile birleşen: %d · özetlenen: %d · taşınan bildirim: %d"
                  " · dışa aktarılan olay: %d",
                  len(pencere), len(gecersiz), len(silinecek), len(acilan_toplam), gomme_birlesen,
                  birlesen, ozetlenen, tasinan_bildirim, n_olay)
@@ -323,8 +306,8 @@ def yeniden_grupla(ayar: Ayarlar, saat: int | None = None, client=None, gom=None
 
 
 def feed_durum(ayar: Ayarlar):
-    con = db.baglan(ayar.veritabani)
-    satirlar = con.execute("SELECT * FROM feed_durum ORDER BY ardisik_hata DESC, ad").fetchall()
+    with contextlib.closing(db.baglan(ayar.veritabani)) as con:
+        satirlar = con.execute("SELECT * FROM feed_durum ORDER BY ardisik_hata DESC, ad").fetchall()
     for r in satirlar:
         durum = "OK " if r["ardisik_hata"] == 0 else f"HATA x{r['ardisik_hata']}"
         print(f"{durum:9} {r['ad']:32} öğe={r['son_oge']:<4} {r['hata'] or ''}")

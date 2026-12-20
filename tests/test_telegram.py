@@ -81,12 +81,11 @@ def calistir():
     assert "Olay büyüyor" in metin and "2 → 5 kaynak" in metin and yanit == ilk_mesaj_id, (metin, yanit)
 
     # 5) Gönderim hatası: kayıt düşülmez, sonraki turda yeniden denenir
-    bolge_kurali = Kurallar(bolgeler=["kuresel"], anahtar_kelimeler=[], min_kaynak=2, buyume_esigi=0)
+    bolge_kurali = Kurallar(bolgeler=["afrika"], anahtar_kelimeler=[], min_kaynak=2, buyume_esigi=0)
     assert tur({"bbc": FEEDS["bbc"], "aj": FEEDS["aj"]}, db_yolu, SahteBot(hata=True), bolge_kurali) == 0
     tekrar = SahteBot()
     n = tur({"bbc": FEEDS["bbc"], "aj": FEEDS["aj"]}, db_yolu, tekrar, bolge_kurali)
-    assert n >= 1 and all("El Fasher" in m or "Sudan" in m or "RSF" in m or "Japan" in m or "sanctions" in m
-                          for m, _ in tekrar.mesajlar), tekrar.mesajlar
+    assert n == 1 and "RSF" in tekrar.mesajlar[0][0], tekrar.mesajlar
     print(bot.mesajlar[1][0])
     print(f"TAMAM · {len(bot.mesajlar) + len(tekrar.mesajlar)} sahte Telegram mesajı")
 
