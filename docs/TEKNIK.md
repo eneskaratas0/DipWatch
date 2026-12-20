@@ -87,7 +87,7 @@ olduğu için GitHub'a gönderilmez; `git status` çıktısında görünmemesi g
 
 ## Nasıl çalışır
 
-1. **Çekme**: 74 besleme paralel çekilir. Google News üzerinden gelenlerde başlıktaki " - Yayın" eki temizlenir.
+1. **Çekme**: 94 besleme paralel çekilir. Google News üzerinden gelenlerde başlıktaki " - Yayın" eki temizlenir.
    Linkler izleme parametrelerinden arındırılır. Üç düzeyde tekrar/çöp ayıklanır: aynı link ikinci kez eklenmez;
    aynı kaynaktan normalize edilmiş aynı başlık da eklenmez (Google News bazen aynı haberi farklı yönlendirme
    kimlikleriyle iki kez döndürür); kariyer/hakkımızda/abonelik/künye sayfaları gibi haber olmayan satırlar

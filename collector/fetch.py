@@ -6,7 +6,7 @@ import re
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import feedparser
@@ -91,12 +91,13 @@ _YAZILI_TARIH = re.compile(
 
 def kaynak_tarihi(e) -> str | None:
     for alan in ("published", "updated"):
-        t = e.get(alan + "_parsed")
+        # FeedParserDict güncelleme alanı yokken yayın alanına geri düşebilir.
+        t = dict.get(e, alan + "_parsed")
         try:
             if t:
                 tarih = datetime(*t[:6], tzinfo=timezone.utc)
             else:
-                m = _YAZILI_TARIH.fullmatch((e.get(alan) or "").strip())
+                m = _YAZILI_TARIH.fullmatch((dict.get(e, alan) or "").strip())
                 if not m:
                     continue
                 # Saat verilmeyen günler için 00:00, saat dilimi olmayanlar için UTC varsayılır.
@@ -150,6 +151,8 @@ def _besleme_cek(k, url, zaman_asimi):
         return k, [], hata_turu(ex)
 
     haric_desen = re.compile("|".join(k.haric), re.IGNORECASE) if k.haric else None
+    simdi = datetime.now(timezone.utc)
+    sinir = simdi - timedelta(days=k.en_eski_gun) if k.en_eski_gun else None
     haberler = []
     for e in f.entries:
         link, baslik = e.get("link"), temizle(e.get("title", ""), 300)
@@ -158,7 +161,15 @@ def _besleme_cek(k, url, zaman_asimi):
         kaynak_adi = k.ad
         if k.yontem == "google_news":
             # Google News başlıkları "Başlık - Yayın" biçiminde gelir
-            yayin = (e.get("source") or {}).get("title")
+            kaynak = e.get("source") or {}
+            if k.yayinci_alan:
+                try:
+                    alan = urlsplit(kaynak.get("href") or "").hostname
+                except ValueError:
+                    continue
+                if alan != k.yayinci_alan:
+                    continue
+            yayin = kaynak.get("title")
             # etiket sayfalarında ek iki kez gelebilir: "decentralization - Daily Sabah - Daily Sabah"
             # başlıksız sayfalar yalnızca "- Yayın" olarak gelir; baştaki boşluk onu da yakalar
             baslik = " " + baslik
@@ -174,6 +185,8 @@ def _besleme_cek(k, url, zaman_asimi):
         if gecersiz_baslik_mi(baslik) or (haric_desen and haric_desen.search(baslik)):
             continue
         tarih = kaynak_tarihi(e)
+        if sinir and (not tarih or not sinir <= datetime.fromisoformat(tarih) <= simdi):
+            continue
         haberler.append(dict(link=link_normalle(link), kaynak=kaynak_adi, bolge=k.bolge,
                              dil=k.dil, tur=k.tur, baslik=baslik, ozet=ozet, kaynak_tarihi=tarih,
                              yayin=tarih or datetime.now(timezone.utc).isoformat(timespec="seconds"),

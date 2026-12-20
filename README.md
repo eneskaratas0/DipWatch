@@ -33,7 +33,7 @@ veri toplama, analiz, geçerlilik, sınırlılıklar ve etik.
 
 ## 1. Özet
 
-DipWatch, 10 kaynak grubunda toplam 74 haber beslemesini her 30 dakikada bir tarar. Toplanan haberler önce sözcük
+DipWatch, 10 kaynak grubunda toplam 94 haber beslemesini her 30 dakikada bir tarar. Toplanan haberler önce sözcük
 benzerliğine (TF-IDF), ardından çok dilli anlam benzerliğine (gömme modeli) göre olaylara ayrılır. En az iki farklı
 kaynağın haber yaptığı olaylar bir büyük dil modeliyle (LLM) Türkçe olarak özetlenir; özet, olayın bölgesini, ilgili
 ülkeleri ve 1-5 arası bir önem puanını içerir. Sonuçlar statik bir web sitesinde ve isteğe bağlı Telegram
@@ -82,16 +82,16 @@ tarafsız bir Türkçe özetle sunmak ve okuru her zaman özgün kaynaklara yön
 |---|---:|---|
 | Küresel | 9 | BBC World, Reuters, AP, Al Jazeera English, The Guardian, France 24, DW, New York Times, NPR |
 | Orta Doğu | 14 | BBC Middle East, Al-Monitor, Middle East Eye, Times of Israel, Haaretz, Jerusalem Post, Arab News, Asharq Al-Awsat, Al Arabiya, The National, Tehran Times, Iran International, L'Orient Today, Rudaw |
-| Rusya, Ukrayna, Kafkasya | 8 | Kyiv Independent, Ukrainska Pravda, TASS, Meduza, The Moscow Times, RFE/RL, OC Media, Eurasianet |
+| Rusya, Ukrayna, Kafkasya | 9 | Kyiv Independent, Ukrainska Pravda, TASS, Meduza, The Moscow Times, RFE/RL, OC Media, Eurasianet, Civil Georgia |
 | Avrupa | 5 | Politico Europe, Euronews, EUobserver, Balkan Insight, BBC Europe |
-| Asya-Pasifik | 9 | South China Morning Post, Global Times, Nikkei Asia, The Japan Times, Yonhap, The Diplomat, The Hindu, Dawn, BBC Asia |
-| Afrika | 5 | BBC Africa, AllAfrica, Africanews, Premium Times, The East African |
-| Amerika | 3 | BBC US & Canada, BBC Latin America, MercoPress |
+| Asya-Pasifik | 10 | South China Morning Post, Global Times, Nikkei Asia, The Japan Times, Yonhap, The Diplomat, The Hindu, Dawn, BBC Asia, The Times of Central Asia |
+| Afrika | 7 | BBC Africa, AllAfrica, Africanews, Premium Times, The East African, The Africa Report, African Arguments |
+| Amerika | 5 | BBC US & Canada, BBC Latin America, MercoPress, Buenos Aires Herald, Colombia Reports |
 | Türkiye | 7 | Daily Sabah, Hürriyet Daily News, Bianet English, TRT Haber, Anadolu Ajansı, NTV, Sözcü |
 | Türkçe dünya haberleri | 7 | AA Dünya, TRT Haber Dünya, BBC Türkçe, DW Türkçe, Euronews Türkçe, Independent Türkçe, Medyascope |
-| Analiz ve resmî | 7 | International Crisis Group, Foreign Policy, CFR, Carnegie, SETA, ORSAM, UN News |
+| Analiz ve resmî | 21 | International Crisis Group, Foreign Policy, CFR, Carnegie, SETA, ORSAM, UN News, ECFR, Lowy Institute, War on the Rocks, SIPRI, T.C. Dışişleri Bakanlığı, UK FCDO, Japan MOFA, China MFA, African Union, ASEAN, IMF, World Bank, WTO, IAEA |
 
-Dağılım: 61 İngilizce, 13 Türkçe besleme; 50'si kaynağın kendi RSS akışından, 24'ü Google News üzerinden.
+Dağılım: 80 İngilizce, 14 Türkçe besleme. 62 akış doğrudan RSS/Atom, 32 akış Google News üzerinden alınır.
 
 Ayrı bir modül, teknoloji ve siber güvenlik haberlerini de izler (The Hacker News, BleepingComputer, Krebs on
 Security, The Record, CISA, Ars Technica; bkz. [`teknoloji/kaynaklar.yaml`](teknoloji/kaynaklar.yaml)).
@@ -146,7 +146,7 @@ Security, The Record, CISA, Ars Technica; bkz. [`teknoloji/kaynaklar.yaml`](tekn
 ## 8. Sınırlılıklar ve olası yanlılıklar
 
 - **Seçim yanlılığı:** kaynak listesi amaçlı örneklemdir; dünya basınının temsilî bir örneklemi değildir. İngilizce
-  kaynaklar ağırlıktadır (74 beslemeden 61'i) ve Batı merkezli küresel yayıncıların payı yüksektir. Arapça, Farsça,
+  kaynaklar ağırlıktadır (94 beslemeden 80'i) ve Batı merkezli küresel yayıncıların payı yüksektir. Arapça, Farsça,
   Rusça, Çince gibi dillerdeki yerel basın çoğunlukla bu kuruluşların İngilizce yayınları üzerinden temsil edilir.
 - **Erişim kaynaklı eksiklik:** RSS akışları her haberi içermeyebilir; Google News üzerinden izlenen kaynaklarda
   Google'ın kendi sıralaması ve filtresi devrededir. Ücretli duvarın arkasındaki içerik toplanmaz.

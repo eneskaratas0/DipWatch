@@ -86,3 +86,37 @@ class KaynakOnarimTestleri(unittest.TestCase):
             _, grup, hata = fetch.cek(self.k)
         self.assertEqual(grup, [])
         self.assertEqual(hata, "ana: TimeoutError, yedek: TimeoutError")
+
+
+class CesitlilikTestleri(unittest.TestCase):
+    def test_yayinci_alani(self):
+        k = config.Kaynak("Kurum", "test", "test", yontem="google_news",
+                          yayinci_alan="kurum.example")
+        for alan, beklenen in [("kurum.example", 1), ("kurum.example.org", 0),
+                               ("diger.example", 0), ("", 0)]:
+            xml = (f'<rss version="2.0"><channel><item><title>Regional trade talks resume - Kurum</title>'
+                   f'<source url="https://{alan}">Kurum</source><link>https://example.org/1</link>'
+                   '</item></channel></rss>').encode()
+            with self.subTest(alan=alan), patch.object(fetch, "_indir", return_value=xml):
+                self.assertEqual(len(fetch.cek(k)[1]), beklenen)
+
+    def test_yedi_gun_penceresi(self):
+        from email.utils import format_datetime
+        simdi = datetime.now(timezone.utc)
+        k = config.Kaynak("Kurum", "test", "test", en_eski_gun=7)
+        for gun, adet in [(1, 1), (8, 0), (-1, 0), (None, 0)]:
+            tarih = format_datetime(simdi - timedelta(days=gun)) if gun is not None else ""
+            xml = (f'<rss version="2.0"><channel><item><title>Regional trade talks resume</title>'
+                   f'<pubDate>{tarih}</pubDate><link>https://example.org/1</link></item></channel></rss>').encode()
+            with self.subTest(gun=gun), patch.object(fetch, "_indir", return_value=xml):
+                self.assertEqual(len(fetch.cek(k)[1]), adet)
+
+    def test_kaynak_tanimlari(self):
+        liste = config.kaynaklari_yukle(config.KOK / "sources.yaml")
+        self.assertEqual(len({k.ad for k in liste}), len(liste))
+        self.assertEqual(len({k.url for k in liste}), len(liste))
+        for k in liste:
+            if k.yayinci_alan:
+                self.assertEqual(k.yontem, "google_news")
+            if k.en_eski_gun is not None:
+                self.assertGreater(k.en_eski_gun, 0)

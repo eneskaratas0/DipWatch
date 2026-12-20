@@ -43,6 +43,8 @@ class Kaynak:
     yontem: str = "rss"
     haric: tuple = ()  # bu kaynağa özel, haber sayılmayacak başlık kalıpları (regex, büyük/küçük harf duyarsız)
     yedek_rss: str | None = None
+    en_eski_gun: int | None = None
+    yayinci_alan: str | None = None
 
 
 @dataclass
@@ -96,6 +98,8 @@ def kaynaklari_yukle(yol: Path, kapalilar: bool = False) -> list[Kaynak]:
             url = s.get("url") or google_news_url(s["alan_adi"], s.get("dil", "en"), s.get("gn_sure", "1d"))
             sonuc.append(Kaynak(ad=s["ad"], bolge=bolge, url=url, tur=s.get("tur", ""),
                                 dil=s.get("dil", "en"), ulke=s.get("ulke", ""),
+                                en_eski_gun=s.get("en_eski_gun"),
+                                yayinci_alan=s.get("yayinci_alan"),
                                 yedek_rss=s.get("yedek_rss"),
                                 yontem=s.get("yontem", "rss"), haric=tuple(s.get("haric") or ())))
     return sonuc

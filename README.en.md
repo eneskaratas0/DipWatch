@@ -36,7 +36,7 @@ and sampling, data collection, analysis, validity, limitations and ethics.
 
 ## 1. Abstract
 
-DipWatch scans 74 news feeds across 10 source groups every 30 minutes. Collected articles are grouped into events
+DipWatch scans 94 news feeds across 10 source groups every 30 minutes. Collected articles are grouped into events
 first by lexical similarity (TF-IDF) and then by multilingual semantic similarity (an embedding model). Events
 reported by at least two different sources are summarized in Turkish by a large language model (LLM); each summary
 includes the event's region, the countries involved and an importance score from 1 to 5. Results are published on a
@@ -86,16 +86,16 @@ event, present the event in a neutral Turkish summary, and always point the read
 |---|---:|---|
 | Global | 9 | BBC World, Reuters, AP, Al Jazeera English, The Guardian, France 24, DW, New York Times, NPR |
 | Middle East | 14 | BBC Middle East, Al-Monitor, Middle East Eye, Times of Israel, Haaretz, Jerusalem Post, Arab News, Asharq Al-Awsat, Al Arabiya, The National, Tehran Times, Iran International, L'Orient Today, Rudaw |
-| Russia, Ukraine, Caucasus | 8 | Kyiv Independent, Ukrainska Pravda, TASS, Meduza, The Moscow Times, RFE/RL, OC Media, Eurasianet |
+| Russia, Ukraine, Caucasus | 9 | Kyiv Independent, Ukrainska Pravda, TASS, Meduza, The Moscow Times, RFE/RL, OC Media, Eurasianet, Civil Georgia |
 | Europe | 5 | Politico Europe, Euronews, EUobserver, Balkan Insight, BBC Europe |
-| Asia-Pacific | 9 | South China Morning Post, Global Times, Nikkei Asia, The Japan Times, Yonhap, The Diplomat, The Hindu, Dawn, BBC Asia |
-| Africa | 5 | BBC Africa, AllAfrica, Africanews, Premium Times, The East African |
-| Americas | 3 | BBC US & Canada, BBC Latin America, MercoPress |
+| Asia-Pacific | 10 | South China Morning Post, Global Times, Nikkei Asia, The Japan Times, Yonhap, The Diplomat, The Hindu, Dawn, BBC Asia, The Times of Central Asia |
+| Africa | 7 | BBC Africa, AllAfrica, Africanews, Premium Times, The East African, The Africa Report, African Arguments |
+| Americas | 5 | BBC US & Canada, BBC Latin America, MercoPress, Buenos Aires Herald, Colombia Reports |
 | Türkiye | 7 | Daily Sabah, Hürriyet Daily News, Bianet English, TRT Haber, Anadolu Agency, NTV, Sözcü |
 | World news in Turkish | 7 | AA World, TRT Haber World, BBC Türkçe, DW Türkçe, Euronews Türkçe, Independent Türkçe, Medyascope |
-| Analysis and official | 7 | International Crisis Group, Foreign Policy, CFR, Carnegie, SETA, ORSAM, UN News |
+| Analysis and official | 21 | International Crisis Group, Foreign Policy, CFR, Carnegie, SETA, ORSAM, UN News, ECFR, Lowy Institute, War on the Rocks, SIPRI, Turkish MFA, UK FCDO, Japan MOFA, China MFA, African Union, ASEAN, IMF, World Bank, WTO, IAEA |
 
-Distribution: 61 English and 13 Turkish feeds; 50 come from the outlet's own RSS feed and 24 via Google News.
+Distribution: 80 English and 14 Turkish feeds. 62 use direct RSS/Atom and 32 use Google News.
 
 A separate module also follows technology and cybersecurity news (The Hacker News, BleepingComputer, Krebs on
 Security, The Record, CISA, Ars Technica; see [`teknoloji/kaynaklar.yaml`](teknoloji/kaynaklar.yaml)).
@@ -152,7 +152,7 @@ Security, The Record, CISA, Ars Technica; see [`teknoloji/kaynaklar.yaml`](tekno
 ## 8. Limitations and possible biases
 
 - **Selection bias:** the source list is a purposive sample, not a representative sample of the world's press. English
-  sources dominate (61 of 74 feeds) and Western-based global broadcasters have a large share. Local press in languages
+  sources dominate (80 of 94 feeds) and Western-based global broadcasters have a large share. Local press in languages
   such as Arabic, Persian, Russian or Chinese is mostly represented through those outlets' English editions.
 - **Access-related gaps:** RSS feeds may not include every article; for sources followed through Google News, Google's
   own ranking and filtering apply. Paywalled content is not collected.

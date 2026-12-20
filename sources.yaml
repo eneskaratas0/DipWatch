@@ -4,8 +4,10 @@
 #   tur:    yerel | uluslararasi | turkce | analiz | resmi
 #   yontem: rss          -> sitenin kendi RSS akışı
 #           google_news  -> sitenin kendi RSS'i yok veya kapalı; Google News RSS üzerinden "site:" sorgusuyla çekilir
-#   durum:  calisiyor    -> 2026-10-07 gerçek ağdan test edildi, haber döndürüyor
+#   durum:  calisiyor    -> etkin kaynak
 #           kapali       -> toplayıcı bu kaynağı atlar
+#   en_eski_gun: belirtilirse yalnızca bu pencere içinde geçerli tarihi olan haberler alınır
+#   yayinci_alan: Google News kaydının kaynak alan adıyla birebir eşleşmelidir
 #   yedek_rss: ana RSS hata verdiğinde veya kullanılabilir haber yoksa denenir
 #   gn_sure: (isteğe bağlı) Google News zaman penceresi, varsayılan 1d. Seyrek yayın yapanlar için 7d.
 #
@@ -55,6 +57,7 @@ bolgeler:
     - {ad: RFE/RL, tur: uluslararasi, dil: en, yontem: google_news, alan_adi: rferl.org, durum: calisiyor}
     - {ad: OC Media, ulke: Güney Kafkasya, tur: yerel, dil: en, yontem: rss, url: "https://oc-media.org/feed/", yedek_rss: "https://oc-media.org/rss/", durum: calisiyor}
     - {ad: Eurasianet, ulke: Orta Asya / Kafkasya, tur: yerel, dil: en, yontem: rss, url: "https://eurasianet.org/rss", durum: calisiyor}
+    - {ad: Civil Georgia, tur: yerel, dil: en, yontem: rss, url: "https://civil.ge/feed", en_eski_gun: 7, durum: calisiyor}
 
   avrupa:
     - {ad: Politico Europe, tur: yerel, dil: en, yontem: rss, url: "https://www.politico.eu/feed/", durum: calisiyor}
@@ -73,6 +76,7 @@ bolgeler:
     - {ad: The Hindu International, ulke: Hindistan, tur: yerel, dil: en, yontem: rss, url: "https://www.thehindu.com/news/international/feeder/default.rss", durum: calisiyor}
     - {ad: Dawn, ulke: Pakistan, tur: yerel, dil: en, yontem: rss, url: "https://www.dawn.com/feeds/home", durum: calisiyor}
     - {ad: BBC Asia, tur: uluslararasi, dil: en, yontem: rss, url: "https://feeds.bbci.co.uk/news/world/asia/rss.xml", durum: calisiyor}
+    - {ad: The Times of Central Asia, tur: yerel, dil: en, yontem: rss, url: "https://timesca.com/feed/", en_eski_gun: 7, durum: calisiyor}
 
   afrika:
     - {ad: BBC Africa, tur: uluslararasi, dil: en, yontem: rss, url: "https://feeds.bbci.co.uk/news/world/africa/rss.xml", durum: calisiyor}
@@ -80,11 +84,15 @@ bolgeler:
     - {ad: Africanews, tur: yerel, dil: en, yontem: rss, url: "https://www.africanews.com/feed/rss", durum: calisiyor}
     - {ad: Premium Times, ulke: Nijerya, tur: yerel, dil: en, yontem: rss, url: "https://www.premiumtimesng.com/feed", durum: calisiyor}
     - {ad: The East African, ulke: Doğu Afrika, tur: yerel, dil: en, yontem: google_news, alan_adi: theeastafrican.co.ke, gn_sure: 7d, durum: calisiyor}
+    - {ad: The Africa Report, tur: yerel, dil: en, yontem: rss, url: "https://www.theafricareport.com/feed/", en_eski_gun: 7, durum: calisiyor}
+    - {ad: African Arguments, tur: analiz, dil: en, yontem: rss, url: "https://africanarguments.org/feed/", en_eski_gun: 7, durum: calisiyor}
 
   amerika:
     - {ad: BBC US & Canada, tur: uluslararasi, dil: en, yontem: rss, url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", durum: calisiyor}
     - {ad: BBC Latin America, tur: uluslararasi, dil: en, yontem: rss, url: "https://feeds.bbci.co.uk/news/world/latin_america/rss.xml", durum: calisiyor}
     - {ad: MercoPress, ulke: Güney Amerika, tur: yerel, dil: en, yontem: rss, url: "https://en.mercopress.com/rss", durum: calisiyor}
+    - {ad: Buenos Aires Herald, tur: yerel, dil: en, yontem: rss, url: "https://buenosairesherald.com/feed", en_eski_gun: 7, durum: calisiyor}
+    - {ad: Colombia Reports, tur: yerel, dil: en, yontem: rss, url: "https://colombiareports.com/feed/", en_eski_gun: 7, durum: calisiyor}
 
   turkiye:
     - {ad: Daily Sabah, tur: yerel, dil: en, yontem: rss, url: "https://www.dailysabah.com/rss/turkey", durum: calisiyor}
@@ -112,3 +120,17 @@ bolgeler:
     - {ad: SETA, tur: analiz, dil: tr, yontem: google_news, alan_adi: setav.org, gn_sure: 7d, durum: calisiyor}
     - {ad: ORSAM, tur: analiz, dil: tr, yontem: google_news, alan_adi: orsam.org.tr, gn_sure: 7d, durum: calisiyor}
     - {ad: UN News, tur: resmi, dil: en, yontem: rss, url: "https://news.un.org/feed/subscribe/en/news/all/rss.xml", durum: calisiyor}
+    - {ad: ECFR, tur: analiz, dil: en, yontem: rss, url: "https://ecfr.eu/feed/", en_eski_gun: 7, durum: calisiyor}
+    - {ad: Lowy Institute – The Interpreter, tur: analiz, dil: en, yontem: rss, url: "https://www.lowyinstitute.org/the-interpreter/rss.xml", en_eski_gun: 7, durum: calisiyor}
+    - {ad: War on the Rocks, tur: analiz, dil: en, yontem: rss, url: "https://warontherocks.com/feed/", en_eski_gun: 7, durum: calisiyor}
+    - {ad: SIPRI, tur: analiz, dil: en, yontem: google_news, alan_adi: sipri.org, gn_sure: 7d, yayinci_alan: www.sipri.org, en_eski_gun: 7, durum: calisiyor}
+    - {ad: T.C. Dışişleri Bakanlığı, tur: resmi, dil: tr, yontem: google_news, alan_adi: www.mfa.gov.tr, gn_sure: 7d, yayinci_alan: www.mfa.gov.tr, haric: ['Sınavı|Kariyer|^Açıklamalar /|^Visit of '], en_eski_gun: 7, durum: calisiyor}
+    - {ad: UK FCDO, tur: resmi, dil: en, yontem: rss, url: "https://www.gov.uk/search/news-and-communications.atom?organisations%5B%5D=foreign-commonwealth-development-office", haric: ['travel advice'], en_eski_gun: 7, durum: calisiyor}
+    - {ad: Japan MOFA, tur: resmi, dil: en, yontem: google_news, alan_adi: mofa.go.jp, gn_sure: 7d, yayinci_alan: www.mofa.go.jp, en_eski_gun: 7, durum: calisiyor}
+    - {ad: China MFA, tur: resmi, dil: en, yontem: google_news, alan_adi: fmprc.gov.cn/eng, gn_sure: 7d, yayinci_alan: www.fmprc.gov.cn, en_eski_gun: 7, durum: calisiyor}
+    - {ad: African Union, tur: resmi, dil: en, yontem: google_news, alan_adi: au.int/en/pressreleases, gn_sure: 7d, yayinci_alan: au.int, en_eski_gun: 7, durum: calisiyor}
+    - {ad: ASEAN, tur: resmi, dil: en, yontem: google_news, alan_adi: asean.org, gn_sure: 7d, yayinci_alan: asean.org, haric: ['Archives|Page [0-9]+ of|vacanc'], en_eski_gun: 7, durum: calisiyor}
+    - {ad: IMF, tur: resmi, dil: en, yontem: google_news, alan_adi: imf.org/en/news, gn_sure: 7d, yayinci_alan: www.imf.org, en_eski_gun: 7, durum: calisiyor}
+    - {ad: World Bank, tur: resmi, dil: en, yontem: google_news, alan_adi: worldbank.org/en/news, gn_sure: 7d, yayinci_alan: www.worldbank.org, en_eski_gun: 7, durum: calisiyor}
+    - {ad: WTO, tur: resmi, dil: en, yontem: rss, url: "https://www.wto.org/library/rss/latest_news_e.xml", en_eski_gun: 7, durum: calisiyor}
+    - {ad: IAEA, tur: resmi, dil: en, yontem: rss, url: "https://www.iaea.org/feeds/topnews", en_eski_gun: 7, durum: calisiyor}
