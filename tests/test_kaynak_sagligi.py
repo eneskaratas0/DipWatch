@@ -39,3 +39,50 @@ class KaynakTestleri(unittest.TestCase):
         for grup in (ana, tekno):
             self.assertTrue(grup[0]["yayin"])
             self.assertIsNone(grup[0]["kaynak_tarihi"])
+
+
+class KaynakOnarimTestleri(unittest.TestCase):
+    xml = (b'<rss version="2.0"><channel><item><title>Global news report</title>'
+           b'<link>https://example.org/1</link><pubDate>Dec 18, 2026</pubDate>'
+           b'</item></channel></rss>')
+
+    def setUp(self):
+        self.k = config.Kaynak("test", "test", "ana", yedek_rss="yedek")
+
+    def test_yazili_tarihler(self):
+        for ham, beklenen in [
+            ("Dec 18, 2026", "2026-12-18T00:00:00+00:00"),
+            ("Friday, December 11, 2026 - 20:44", "2026-12-11T20:44:00+00:00"),
+            ("Jueves, Diciembre 3, 2026 - 15:58", "2026-12-03T15:58:00+00:00"),
+            ("Feb 30, 2026", None), ("Unknown 1, 2026", None),
+        ]:
+            with self.subTest(ham=ham):
+                self.assertEqual(fetch.kaynak_tarihi({"published": ham}), beklenen)
+
+    def test_standart_tarih_ve_guncelleme(self):
+        veri = dict(published="Dec 18, 2026", published_parsed=(2026, 12, 18, 12, 30, 0))
+        self.assertEqual(fetch.kaynak_tarihi(veri), "2026-12-18T12:30:00+00:00")
+        self.assertEqual(fetch.kaynak_tarihi(dict(published="?", updated="Dec 10, 2026")),
+                         "2026-12-10T00:00:00+00:00")
+
+    def test_ana_doluysa_yedek_yok(self):
+        with patch.object(fetch, "_indir", return_value=self.xml) as indir:
+            _, grup, hata = fetch.cek(self.k)
+        indir.assert_called_once_with("ana", 20)
+        self.assertIsNone(hata)
+        self.assertEqual(grup[0]["yayin"], "2026-12-18T00:00:00+00:00")
+
+    def test_yedek_bos_ve_hata(self):
+        for ilk in (b'<rss version="2.0"><channel/></rss>', TimeoutError()):
+            with self.assertLogs("dipwatch.rss"), patch.object(fetch, "_indir", side_effect=[ilk, self.xml]) as indir:
+                k, grup, hata = fetch.cek(self.k)
+            self.assertIsNone(hata)
+            self.assertEqual(indir.call_args.args[0], "yedek")
+            self.assertIs(k, self.k)
+            self.assertTrue(grup[0]["yedek_rss"])
+
+    def test_iki_besleme_de_hata_verirse(self):
+        with self.assertLogs("dipwatch.rss"), patch.object(fetch, "_indir", side_effect=TimeoutError("private")):
+            _, grup, hata = fetch.cek(self.k)
+        self.assertEqual(grup, [])
+        self.assertEqual(hata, "ana: TimeoutError, yedek: TimeoutError")

@@ -130,3 +130,29 @@ Tablodaki son tarih UTC cinsindendir. Sütunlar kayıt sayısını gösterir.
 | The Record | Teknoloji RSS | güncel | 5 | 2 | 5 | 0 | 0 | 0 | 2026-12-20 |
 | CISA | Teknoloji RSS | güncel | 24 | 0 | 1 | 1 | 1 | 1 | 2026-12-18 |
 | Ars Technica | Teknoloji RSS | güncel | 20 | 2 | 20 | 0 | 0 | 0 | 2026-12-20 |
+
+## 7.1.1 · Onarım sonrası kontrol
+
+20 Aralık 2026, 21.20 Türkiye saati. Yukarıdaki ilk ölçüm karşılaştırma için korundu.
+İkinci yerel taramada 80/80 beslemeden 2912 kayıt geldi. Son 72 saatte 77 kaynak
+2110 kayıt verdi. Bir kayıtta tarih yoktu (CISA). Aynı besleme içindeki tekrar
+sayısı 32 oldu. İki tarama farklı anlarda yapıldı, farkın tamamı koddan kaynaklanmaz.
+
+| Kaynak | Değişiklik | Kayıt | Son 72 saat |
+|---|---|---:|---:|
+| The East African | Google News 7 gün | 5 | 1 |
+| Council on Foreign Relations | Google News 7 gün | 33 | 7 |
+| Carnegie Endowment | Google News 7 gün | 24 | 7 |
+| OC Media | Ana RSS yeniden veri verdi, ikinci RSS yedek | 16 | 8 |
+| Eurasianet | Kısa ay adı ve gün | 10 | 2 |
+| International Crisis Group | İngilizce ve İspanyolca tarih | 10 | 0 |
+
+Yedi günlük üç sorgunun 62 kaydı arasında bir başlık veya bağlantı tekrarı var.
+OC Media'nın ana akışı boşsa veya hata verirse aynı yayıncının /rss/ adresi
+denenir. Bu ikinci adres bağımsız denemede 15 öğe verdi. İki akış toplanmaz.
+
+Saat dilimi belirtilmeyen yazılı tarihler UTC kabul edilir. Yalnızca gün varsa
+00.00 UTC kullanılır. Bunlar yaklaşık zamanlardır. Önceden saklanan haberler
+değiştirilmedi. Tarih alanı hiç yoksa sağlık raporu bunu eksik saymaya devam eder.
+International Crisis Group (11 Aralık), SETA ve Krebs on Security (16 Aralık)
+72 saat dışında kaldı. Bu ölçüm tek başına bir kesinti göstermez.

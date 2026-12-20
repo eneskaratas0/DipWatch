@@ -51,6 +51,8 @@ def denetle(k):
     try:
         if ana:
             _, haberler, hata = fetch.cek(k)
+            if haberler and haberler[0].get("yedek_rss"):
+                yontem = "yedek_rss"
         else:
             _, haberler, yontem, hata = toplayici.cek(k, toplayici.Ayar())
     except Exception as exc:

@@ -6,6 +6,7 @@
 #           google_news  -> sitenin kendi RSS'i yok veya kapalı; Google News RSS üzerinden "site:" sorgusuyla çekilir
 #   durum:  calisiyor    -> 2026-10-07 gerçek ağdan test edildi, haber döndürüyor
 #           kapali       -> toplayıcı bu kaynağı atlar
+#   yedek_rss: ana RSS hata verdiğinde veya kullanılabilir haber yoksa denenir
 #   gn_sure: (isteğe bağlı) Google News zaman penceresi, varsayılan 1d. Seyrek yayın yapanlar için 7d.
 #
 # Google News şablonu (dil: tr olanlar Türkiye baskısında aranır, bkz. collector/config.py):
@@ -52,7 +53,7 @@ bolgeler:
     - {ad: Meduza, ulke: Rusya (sürgün basın), tur: yerel, dil: en, yontem: rss, url: "https://meduza.io/rss/en/all", durum: calisiyor}
     - {ad: The Moscow Times, ulke: Rusya, tur: yerel, dil: en, yontem: rss, url: "https://www.themoscowtimes.com/rss/news", durum: calisiyor}
     - {ad: RFE/RL, tur: uluslararasi, dil: en, yontem: google_news, alan_adi: rferl.org, durum: calisiyor}
-    - {ad: OC Media, ulke: Güney Kafkasya, tur: yerel, dil: en, yontem: rss, url: "https://oc-media.org/feed/", durum: calisiyor}
+    - {ad: OC Media, ulke: Güney Kafkasya, tur: yerel, dil: en, yontem: rss, url: "https://oc-media.org/feed/", yedek_rss: "https://oc-media.org/rss/", durum: calisiyor}
     - {ad: Eurasianet, ulke: Orta Asya / Kafkasya, tur: yerel, dil: en, yontem: rss, url: "https://eurasianet.org/rss", durum: calisiyor}
 
   avrupa:
@@ -78,7 +79,7 @@ bolgeler:
     - {ad: AllAfrica, tur: yerel, dil: en, yontem: rss, url: "https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf", durum: calisiyor}
     - {ad: Africanews, tur: yerel, dil: en, yontem: rss, url: "https://www.africanews.com/feed/rss", durum: calisiyor}
     - {ad: Premium Times, ulke: Nijerya, tur: yerel, dil: en, yontem: rss, url: "https://www.premiumtimesng.com/feed", durum: calisiyor}
-    - {ad: The East African, ulke: Doğu Afrika, tur: yerel, dil: en, yontem: google_news, alan_adi: theeastafrican.co.ke, durum: calisiyor}
+    - {ad: The East African, ulke: Doğu Afrika, tur: yerel, dil: en, yontem: google_news, alan_adi: theeastafrican.co.ke, gn_sure: 7d, durum: calisiyor}
 
   amerika:
     - {ad: BBC US & Canada, tur: uluslararasi, dil: en, yontem: rss, url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", durum: calisiyor}
@@ -106,8 +107,8 @@ bolgeler:
   analiz_ve_resmi:
     - {ad: International Crisis Group, tur: analiz, dil: en, yontem: rss, url: "https://www.crisisgroup.org/rss", durum: calisiyor}
     - {ad: Foreign Policy, tur: analiz, dil: en, yontem: rss, url: "https://foreignpolicy.com/feed/", durum: calisiyor}
-    - {ad: Council on Foreign Relations, tur: analiz, dil: en, yontem: google_news, alan_adi: cfr.org, durum: calisiyor}
-    - {ad: Carnegie Endowment, tur: analiz, dil: en, yontem: google_news, alan_adi: carnegieendowment.org, durum: calisiyor}
+    - {ad: Council on Foreign Relations, tur: analiz, dil: en, yontem: google_news, alan_adi: cfr.org, gn_sure: 7d, durum: calisiyor}
+    - {ad: Carnegie Endowment, tur: analiz, dil: en, yontem: google_news, alan_adi: carnegieendowment.org, gn_sure: 7d, durum: calisiyor}
     - {ad: SETA, tur: analiz, dil: tr, yontem: google_news, alan_adi: setav.org, gn_sure: 7d, durum: calisiyor}
     - {ad: ORSAM, tur: analiz, dil: tr, yontem: google_news, alan_adi: orsam.org.tr, gn_sure: 7d, durum: calisiyor}
     - {ad: UN News, tur: resmi, dil: en, yontem: rss, url: "https://news.un.org/feed/subscribe/en/news/all/rss.xml", durum: calisiyor}

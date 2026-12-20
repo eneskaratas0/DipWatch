@@ -1,6 +1,7 @@
 """RSS/Atom beslemelerini paralel çeker, haberleri normalleştirir."""
 import concurrent.futures as cf
 import html
+import logging
 import re
 import time
 import urllib.error
@@ -76,9 +77,36 @@ def link_normalle(link: str) -> str:
     return urlunsplit((p.scheme, p.netloc.lower(), p.path.rstrip("/"), urlencode(q), ""))
 
 
+# İşletim sisteminin dilinden bağımsız, RSS'te gözlenen ay adları.
+_AYLAR = {}
+for _dil in ("January February March April May June July August September October November December",
+             "Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre"):
+    for _no, _ad in enumerate(_dil.lower().split(), 1):
+        _AYLAR[_ad] = _AYLAR[_ad[:3]] = _no
+
+_YAZILI_TARIH = re.compile(
+    r"(?:[^,]+,\s*)?([a-zA-Z]+)\s+(\d{1,2}),\s+(\d{4})(?:\s+-\s+(\d{1,2}):(\d{2}))?"
+)
+
+
 def kaynak_tarihi(e) -> str | None:
-    t = e.get("published_parsed") or e.get("updated_parsed")
-    return datetime(*t[:6], tzinfo=timezone.utc).isoformat(timespec="seconds") if t else None
+    for alan in ("published", "updated"):
+        t = e.get(alan + "_parsed")
+        try:
+            if t:
+                tarih = datetime(*t[:6], tzinfo=timezone.utc)
+            else:
+                m = _YAZILI_TARIH.fullmatch((e.get(alan) or "").strip())
+                if not m:
+                    continue
+                # Saat verilmeyen günler için 00:00, saat dilimi olmayanlar için UTC varsayılır.
+                ay, gun, yil, saat, dakika = m.groups()
+                tarih = datetime(int(yil), _AYLAR[ay.lower()], int(gun),
+                                 int(saat or 0), int(dakika or 0), tzinfo=timezone.utc)
+            return tarih.isoformat(timespec="seconds")
+        except (ValueError, KeyError, OverflowError):
+            continue
+    return None
 
 
 def _indir(url: str, zaman_asimi: int, deneme: int = 2) -> bytes:
@@ -98,8 +126,22 @@ def _indir(url: str, zaman_asimi: int, deneme: int = 2) -> bytes:
 
 def cek(k: Kaynak, zaman_asimi: int = 20):
     """(kaynak, haberler, hata) döndürür."""
+    sonuc = _besleme_cek(k, k.url, zaman_asimi)
+    if k.yontem != "rss" or not k.yedek_rss or sonuc[1]:
+        return sonuc
+    neden = sonuc[2] or "boş"
+    logging.getLogger("dipwatch.rss").warning("%s: ana RSS %s, yedek deneniyor", k.ad, neden)
+    _, haberler, hata = _besleme_cek(k, k.yedek_rss, zaman_asimi)
+    if not haberler and (hata or sonuc[2]):
+        return k, [], f"ana: {neden}, yedek: {hata or 'boş'}"
+    for h in haberler:
+        h["yedek_rss"] = True
+    return k, haberler, None
+
+
+def _besleme_cek(k, url, zaman_asimi):
     try:
-        f = feedparser.parse(_indir(k.url, zaman_asimi))
+        f = feedparser.parse(_indir(url, zaman_asimi))
         if not f.entries and f.bozo:
             return k, [], f"ayrıştırılamadı: {hata_turu(f.bozo_exception)}"
     except Exception as ex:  # ağ, 403, zaman aşımı...
