@@ -37,6 +37,9 @@ def calistir():
     # olay 1 (2 kaynaklı) ana sayfada; olay 2 (tek kaynaklı) performans için arşive taşınır
     assert 'href="olay/1.html"' in index and "7 Ekim 2026, Çarşamba" in index
     assert 'href="olay/2.html"' not in index and "5 Ekim 2026, Pazartesi" not in index
+    assert "Günlük brifing" in index and 'id="dosya"' in index
+    assert 'data-tr="bilinmiyor"' in index and 'data-puan="3"' in index
+    assert 'data-filtre="kayit"' in index and 'class="kaydet"' in index
     assert not (cikti / "olay" / "999.html").exists()
     # teknoloji.json yokken de teknoloji sayfası oluşur, menüdeki link kırılmaz (bkz. tests/test_teknoloji.py)
     assert (cikti / "teknoloji.html").exists() and 'href="teknoloji.html"' in index
@@ -53,6 +56,7 @@ def calistir():
     assert "olay/2.html" in afrika_tek
 
     olay = (cikti / "olay" / "1.html").read_text(encoding="utf-8")
+    assert 'id="zaman"' in olay and 'id="yayinlar"' in olay
     assert "Taraflar denetimlerin" in olay and "Zaman çizelgesi" in olay
     # başa dön düğmesi her sayfada, JS'siz de çalışan düz bir link olarak
     assert all('class="basa-don" href="#"' in s for s in (index, orta, olay))

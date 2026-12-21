@@ -19,6 +19,9 @@
     var deger = t.querySelector(".zaman-deger");
     if (!deger || isNaN(d.getTime())) return;
     var fark = Date.now() - d.getTime();
+    var kart = t.closest(".olay");
+    var yeni = kart && kart.querySelector(".yeni-etiket");
+    if (yeni && (fark > 3600000 || fark < 0)) yeni.hidden = true;
     if (fark < 0) return; // gelecekteki saat (saat dilimi tuhaflığı) - dokunma
     t.title = "Kesin saat: " + deger.textContent;
     deger.textContent = bagilZaman(fark);
@@ -31,24 +34,101 @@
     var yokEl = document.getElementById("sonuc-yok");
     var zamanlayici = null;
 
+    const panel = document.getElementById("dosya");
+    const secimler = document.querySelector(".secimler");
+    const anahtar = "dipwatch:kayitlar:1";
+    let kayit = new Set();
+    let filtre = "hepsi";
+    try {
+      kayit = new Set(JSON.parse(localStorage.getItem(anahtar) || "[]"));
+    } catch { /* Depolama kapalıysa bu sayfada çalışır. */ }
+
+    const dar = window.matchMedia("(max-width: 820px)");
+    const duzen = panel.parentElement;
+    dar.addEventListener("change", uygula);
+    function dosya(li) {
+      if (dar.matches && li) li.appendChild(panel);
+      else duzen.appendChild(panel);
+      panel.hidden = !li;
+      if (!li) return;
+      const a = li.querySelector(".baslik");
+      const d = li.dataset;
+      const bolge = li.querySelector(".bolge-adi").textContent;
+      document.getElementById("dosya-konu").textContent = d.konu || bolge;
+      document.getElementById("dosya-baslik").textContent = a.textContent;
+      document.getElementById("dosya-tr").textContent = {
+        var: "Türkiye bağlantısı işaretlendi. Etkinin kapsamını kaynaklardan kontrol et.",
+        yok: "Otomatik analiz doğrudan bir Türkiye bağlantısı saptamadı.",
+        bilinmiyor: "Bu kayıt için Türkiye bağlantısı değerlendirilmemiş."
+      }[d.tr];
+      document.getElementById("dosya-not").textContent = d.incele === "1"
+        ? "Bu olay inceleme gerektiriyor. İlk bildirimle son gelişmeyi karşılaştır."
+        : li.querySelector(".sayi").textContent === "1"
+          ? "Tek yayın kuruluşu var. Bağımsız doğrulama bekleniyor."
+          : "İlk haber ile son bildirim arasında değişen ayrıntıları kontrol et.";
+      document.getElementById("dosya-zaman").href = a.getAttribute("href") + "#zaman";
+      document.getElementById("dosya-kaynak").href = a.getAttribute("href") + "#yayinlar";
+    }
+
+    function isaret(btn, id) {
+      const varMi = kayit.has(id);
+      btn.textContent = varMi ? "Kayıtlı" : "Kaydet";
+      btn.setAttribute("aria-pressed", String(varMi));
+      btn.hidden = false;
+    }
+    document.querySelectorAll(".kaydet").forEach(btn => {
+      const li = btn.closest(".olay");
+      const id = li.dataset.id;
+      isaret(btn, id);
+      btn.addEventListener("click", () => {
+        if (kayit.has(id)) kayit.delete(id);
+        else kayit.add(id);
+        try { localStorage.setItem(anahtar, JSON.stringify([...kayit])); }
+        catch { btn.title = "Kayıt yalnızca bu sayfada geçerli"; }
+        isaret(btn, id);
+        uygula();
+        if (li.hidden) secimler.querySelector("[aria-pressed=true]").focus();
+      });
+    });
+    secimler.hidden = false;
+    secimler.querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        filtre = btn.dataset.filtre;
+        secimler.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        uygula();
+      });
+    });
     function uygula() {
+      let ilk = null;
       var q = ara.value.trim().toLowerCase().replace(/̇/g, "").replace(/ı/g, "i");
       var gorunen = 0;
       document.querySelectorAll("section.gun").forEach(function (gun) {
         var n = 0;
         gun.querySelectorAll("li.olay").forEach(function (li) {
           var uyar = !q || li.dataset.ara.indexOf(q) !== -1;
+          if (filtre === "tr") uyar = uyar && li.dataset.tr === "var";
+          if (filtre === "puan") uyar = uyar && Number(li.dataset.puan) >= 4;
+          if (filtre === "kayit") uyar = uyar && kayit.has(li.dataset.id);
+          if (uyar && !ilk) ilk = li;
+          li.classList.toggle("vitrin", li === ilk);
           li.hidden = !uyar;
           if (uyar) n++;
         });
+        const gunLink = document.querySelector('.gunler a[href="#' + gun.id + '"]');
+        if (gunLink) {
+          gunLink.hidden = !n;
+          gunLink.querySelector(".gun-sayi").textContent = n;
+        }
         gun.hidden = n === 0;
         gorunen += n;
       });
-      if (yokEl) yokEl.hidden = gorunen > 0 || !q;
+      dosya(ilk);
+      const etkin = q || filtre !== "hepsi";
+      if (yokEl) yokEl.hidden = gorunen > 0 || !etkin;
       if (sonucEl) {
         clearTimeout(zamanlayici);
         zamanlayici = setTimeout(function () {
-          sonucEl.textContent = q ? gorunen + " olay bulundu" : "";
+          sonucEl.textContent = etkin ? gorunen + " olay bulundu" : "";
         }, 350); // çok sık duyuru okuyucuyu boğmasın diye yazarken küçük bir bekleme
       }
     }

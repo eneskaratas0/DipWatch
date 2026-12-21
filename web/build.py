@@ -232,7 +232,14 @@ def olay_satiri(o, kok, olusturulma, manset=False):
     sinif = f"olay b-{b}" + (" olay-manset" if manset else "")
     sayi = o["kaynak_sayisi"]
     yayilim_genislik = min(100, round(sayi / 20 * 100))
-    return (f'<li class="{sinif}" data-ara="{e(arama_metni(o))}">'
+    analiz = o.get("oncelik") or {}
+    puan = int(analiz.get("puan") or o.get("onem") or 0)
+    tr = b == "turkiye" or analiz.get("turkiye") or "Türkiye" in (o.get("ulkeler") or [])
+    bag = "var" if tr else "yok" if "turkiye" in analiz else "bilinmiyor"
+    konular = ", ".join(analiz.get("konular") or o.get("etiketler") or [])
+    return (f'<li class="{sinif}" data-ara="{e(arama_metni(o))}" '
+            f'data-tr="{bag}" data-puan="{puan}" data-id="{int(o["id"])}" '
+            f'data-konu="{e(konular)}" data-incele="{int(bool(analiz.get("inceleme")))}">'
             f'<div class="olay-govde">'
             f'<a class="baslik" href="{kok}olay/{o["id"]}.html">{e(o["baslik"])}</a>{dil_rozeti}{yeni}{ozet}{kaynak_ozeti}'
             f'<div class="meta"><a class="bolge-adi" href="{kok}bolge/{b}.html">{e(bolge_adi(o["bolge"]))}</a>'
@@ -242,7 +249,7 @@ def olay_satiri(o, kok, olusturulma, manset=False):
             f'<div class="yayilim" title="{sayi} farklı yayın kuruluşu">'
             f'<span class="sayi">{sayi}</span><span class="birim">kaynak</span>'
             f'<span class="yayilim-cubuk" style="--g:{yayilim_genislik}%" aria-hidden="true"></span>'
-            f'</div></li>')
+            f'<button hidden class="kaydet" aria-pressed="false">Kaydet</button></div></li>')
 
 
 def arama_metni(o):
@@ -340,20 +347,39 @@ def liste_sayfasi(baslik, olaylar_tum, kok, olusturulma, secili, serit=False, ar
                      if tek_sayi else "")
 
     bolge_sinifi = f" b-{e(secili)}" if secili else ""
-    govde = f"""<div class="sayfa-bas{bolge_sinifi}">
+    kapsam = "Tek kaynaklı" if arsiv else "Çok kaynaklı"
+    dagilim = (f'<details><summary>Bölge dağılımı</summary>{bolge_seridi(olaylar_tum, kok)}</details>'
+               if serit else "")
+    govde = f"""<div class="hibrit">
+<div class="sayfa-bas{bolge_sinifi}">
   <h1>{e(baslik)}</h1>
-  <p class="alt">{len(olaylar)} olay, son güncelleme {tarih_saat(zaman(olusturulma))} (İstanbul saati)</p>
+  <p class="alt">{kapsam} · {len(olaylar)} olay · {tarih_saat(zaman(olusturulma))} (İstanbul)</p>
 </div>
-{bolge_seridi(olaylar_tum, kok) if serit else ""}
 <div class="araclar">
-  <label class="ara-kutu"><span class="gizli">Ara</span>
-    <input type="search" id="ara" placeholder="Başlık, ülke veya kaynakta ara ( / ile odaklan )"></label>
+  <label class="ara-kutu"><span class="gizli">{kapsam} olaylarda ara</span>
+    <input type="search" id="ara" placeholder="Başlık, ülke veya kaynak ara" aria-keyshortcuts="/"></label>
   {arac_link}
-  <nav class="gunler" aria-label="Günler">{atla}</nav>
+  <details><summary>Günler</summary><nav class="gunler" aria-label="Günler">{atla}</nav></details>
+  {dagilim}
+</div>
+<div class="secimler" hidden role="group" aria-label="Akışı filtrele">
+  <button data-filtre="hepsi" aria-pressed="true">Tümü</button>
+  <button data-filtre="tr" aria-pressed="false">Türkiye</button>
+  <button data-filtre="puan" aria-pressed="false">Öncelikli</button>
+  <button data-filtre="kayit" aria-pressed="false">Kaydedilenler</button>
 </div>
 <p id="sonuc-sayisi" class="gizli" role="status" aria-atomic="true"></p>
-{bos}{"".join(bolumler)}
-<p class="bos" id="sonuc-yok" hidden>Aramana uyan olay yok. Başka bir kelime dene.</p>"""
+<div class="masa-duzen">
+<div class="akis">{bos}{"".join(bolumler)}
+<p class="bos" id="sonuc-yok" hidden>Bu seçimle eşleşen olay yok. Aramayı veya filtreyi değiştir.</p></div>
+<aside id="dosya" hidden aria-label="Öne çıkan olay">
+  <div><strong id="dosya-konu"></strong><h2>Türkiye açısından</h2><p id="dosya-tr"></p>
+  <h3>İzlenecek nokta</h3><p id="dosya-not"></p>
+  <a id="dosya-zaman">Zaman çizelgesini aç →</a></div>
+  <div><h2>Araştırmaya geç</h2><p id="dosya-baslik"></p>
+  <a id="dosya-kaynak">Kaynakları karşılaştır ↗</a></div>
+</aside>
+</div></div>"""
     return sayfa(f"{baslik} | DipWatch", govde, kok, secili=secili)
 
 
@@ -479,12 +505,12 @@ def olay_sayfasi(o, kok="../"):
   </dl>
   {ozet}
   {etiketler}
-  <h2>Zaman çizelgesi</h2>
+  <h2 id="zaman">Zaman çizelgesi</h2>
   <p class="aciklama">Haberler yayın saatine göre sıralı (İstanbul saati). Başlığa tıklayınca haber kaynağında açılır.</p>
   {dil_filtre}
   <ol class="cizelge">{cizelge_html}</ol>
   {gecmis}
-  <h2>Yayın kuruluşlarına göre kaynaklar</h2>
+  <h2 id="yayinlar">Yayın kuruluşlarına göre kaynaklar</h2>
   <ul class="kaynaklar">{kaynak_listesi}</ul>
 </article>"""
     return sayfa(f"{o['baslik']} | DipWatch", govde, kok, aciklama=(o.get("ozet") or o["baslik"])[:200], tur="article")
@@ -504,7 +530,7 @@ def olustur(girdi: Path, cikti: Path) -> int:
         shutil.copy(dosya, cikti / dosya.name)
 
     (cikti / "index.html").write_text(
-        liste_sayfasi("Son olaylar", olaylar, "", olusturulma, secili="", serit=True), encoding="utf-8")
+        liste_sayfasi("Günlük brifing", olaylar, "", olusturulma, secili="", serit=True), encoding="utf-8")
     # Tek kaynaklı olaylar (çoğunluk) performans için ana listeden çıkarılır, ayrı bir arşiv
     # sayfasında toplanır; ana sayfadaki/bölgedeki araç çubuğu buraya link verir.
     (cikti / "tek-kaynakli.html").write_text(
