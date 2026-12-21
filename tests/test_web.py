@@ -7,7 +7,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from web.build import olustur
+from web.build import olay_sayfasi, olustur
 
 OLAYLAR = [
     {"id": 1, "baslik": "İran ile UAEA Viyana'da nükleer denetimleri görüştü", "ozet": "Taraflar denetimlerin yeniden başlaması için görüştü.",
@@ -63,6 +63,23 @@ def calistir():
     assert olay.index("ornek.test/bbc/1") < olay.index("ornek.test/aa/1")  # zaman sırası
     assert "7 Ekim 00:30" in olay, "İstanbul saatine çevrilmemiş"  # 21:30 UTC = 00:30 TSİ
     assert 'href="../stil.css"' in olay
+
+    assert "Grup bilgisi yok" in olay and "Öncelik hesabı bu kayıtta bulunmuyor" in olay
+    assert 'href="#gecmis"' not in olay
+    detay = olay_sayfasi(dict(
+        OLAYLAR[0],
+        kaynaklar=[dict(k, izlenebilirlik=100) for k in reversed(OLAYLAR[0]["kaynaklar"])],
+        dogrulama={"grup_sayisi": 1, "olasi_celiskiler": [
+            {"tur": "<örnek>", "kaynak_indeksleri": [0, 1]},
+            {"tur": "hatalı", "kaynak_indeksleri": [-1, 9]}]},
+        oncelik={"puan": 2, "kritik_aday": False, "turkiye": True, "konular": ["diplomatik"],
+                 "katkilar": {"taban": 1, "konu": 1, "Türkiye": 1, "düzeltme": -1}},
+        gecmis=[dict(OLAYLAR[0]["kaynaklar"][0], aktor="IAEA", konu="denetim", dayanak="<deneme>")]))
+    assert "1 kaynak grubu" in detay and "İzlenebilirlik 100/100" in detay
+    assert "Türkiye müzakerelerde" in detay and "Puan düzeltmesi</dt><dd>-1" in detay
+    assert 'href="#gecmis"' in detay and 'id="gecmis"' in detay and "&lt;deneme&gt;" in detay
+    assert "Olası çelişki · &lt;örnek&gt;" in detay and "hatalı" not in detay
+    assert detay.index("ornek.test/aa/1") < detay.index("ornek.test/bbc/1")
 
     kotu = (cikti / "olay" / "2.html").read_text(encoding="utf-8")
     assert "javascript:" not in kotu and "henüz Türkçe özet yok" in kotu

@@ -422,6 +422,94 @@ def _cizelge_grup_html(g):
             f'<ol class="cizelge-ic">{ic}</ol></div></li>')
 
 
+def _karsilastirma(o):
+    """İndeksler dışa aktarımdaki sıraya aittir, çizelge tarih sırasına göre değişebilir."""
+    d = o.get("dogrulama") or {}
+    kayitlar = o["kaynaklar"]
+    satirlar = []
+    for alan, ad in (("olasi_celiskiler", "Olası çelişki"), ("olasi_guncellemeler", "Olası güncelleme")):
+        for uyari in d.get(alan, []):
+            ids = uyari.get("kaynak_indeksleri", [])
+            if len(ids) != 2 or not all(isinstance(i, int) and 0 <= i < len(kayitlar) for i in ids):
+                continue
+            linkler = []
+            for i in ids:
+                k = kayitlar[i]
+                linkler.append(f'<li><strong>{escape(k["kaynak"])}</strong> · '
+                               f'<a href="{escape(guvenli_link(k["link"]))}" target="_blank" '
+                               f'rel="noopener noreferrer">{escape(k["baslik"])}</a></li>')
+            satirlar.append(f'<details><summary>{ad} · {escape(uyari["tur"])}</summary>'
+                            f'<ul>{"".join(linkler)}</ul></details>')
+    if not satirlar:
+        return ""
+    return ('<section class="kart fark"><h2>Karşılaştırılacak başlıklar</h2>'
+            '<p>Otomatik eşleşmeleri haber metinlerinden kontrol et.</p>'
+            + "".join(satirlar) + '</section>')
+
+
+def _arastirma(o):
+    d = o.get("dogrulama") or {}
+    p = o.get("oncelik") or {}
+    grup = d.get("grup_sayisi")
+    durum = (f'{int(grup)} kaynak grubu' if grup is not None else "Grup bilgisi yok")
+    uyarilar = d.get("olasi_celiskiler") or []
+    notlar = []
+    if uyarilar or p.get("inceleme"):
+        notlar.append("Olası çelişki nedeniyle inceleme gerekiyor.")
+    if grup == 1:
+        notlar.append("Tüm haberler aynı kaynak grubunda. Başka bir gruptan teyit ara.")
+    if d.get("baglantilar"):
+        notlar.append("Gruplama nedenleri • " + ", ".join(d["baglantilar"]))
+    if grup is None:
+        notlar.append("Bu kayıtta kaynakların birbirinden bağımsızlığı değerlendirilmemiş.")
+    else:
+        notlar.append("Grup sayısı tek başına doğruluk kanıtı değildir.")
+    tr = []
+    if p.get("turkiye"):
+        tr.append("Kaynak başlıklarında Türkiye ile ilişkili bir ifade bulundu.")
+    if "Türkiye" in (o.get("ulkeler") or []) or o.get("bolge") == "turkiye":
+        tr.append("Olay Türkiye ile etiketlenmiş.")
+    if not tr:
+        tr.append("Başlık taramasında Türkiye bağlantısı bulunmadı." if "turkiye" in p
+                  else "Bu kayıtta Türkiye bağlantısı değerlendirilmemiş.")
+    else:
+        sorular = {
+            "diplomatik": "Türkiye müzakerelerde hangi rolde yer alıyor?",
+            "askeri": "Resmî açıklamalar Türkiye’nin güvenlik yükümlülüklerinde bir değişiklik gösteriyor mu?",
+            "ekonomik": "Hangi sektörler veya ticaret hatları etkilenebilir?",
+        }
+        tr.extend(sorular[k] for k in (p.get("konular") or []) if k in sorular)
+    puan = '<p>Öncelik hesabı bu kayıtta bulunmuyor.</p>'
+    if p:
+        adlar = {"taban": "Başlangıç", "konu": "Konu", "jeopolitik": "Jeopolitik etki",
+                 "Türkiye": "Türkiye bağlantısı", "çeşitlilik": "Kaynak çeşitliliği",
+                 "model": "Model katkısı", "düzeltme": "Puan düzeltmesi"}
+        katkilar = "".join(f'<div><dt>{escape(adlar.get(k, k))}</dt><dd>{int(v):+d}</dd></div>'
+                           for k, v in (p.get("katkilar") or {}).items() if v)
+        puan = f'<strong class="puan">{int(p["puan"])}/5</strong>'
+        if p.get("kritik_aday"):
+            puan += " · Kritik aday"
+        if p.get("tekrar_rutin"):
+            puan += "<p>Tekrar veya rutin içerik işareti var.</p>"
+        if katkilar:
+            puan += f'<details><summary>Puanın gerekçesi</summary><dl>{katkilar}</dl></details>'
+        puan += "<p>Puan, olayın takip önceliğini gösterir.</p>"
+
+    def metinler(liste):
+        return "".join(f"<p>{escape(m)}</p>" for m in liste)
+
+    return f"""<aside class="analiz" id="analiz" aria-label="Olay analizi">
+    <section class="kart"><h2>Kaynak çeşitliliği</h2><strong>{durum}</strong>{metinler(notlar)}</section>
+    <section class="kart"><h2>Türkiye açısından</h2>{metinler(tr)}</section>
+    <section class="kart"><h2>Öncelik</h2>{puan}</section>
+  </aside>"""
+
+
+def _iz_bilgisi(k):
+    iz = k.get("izlenebilirlik")
+    return f'<small>İzlenebilirlik {int(iz)}/100</small>' if iz is not None else ""
+
+
 def olay_sayfasi(o, kok="../"):
     e = escape
     b = e(o["bolge"])
@@ -476,7 +564,7 @@ def olay_sayfasi(o, kok="../"):
     kaynak_listesi = "".join(
         f'<li><h3>{e(ad)}</h3><ul>'
         + "".join(f'<li><a href="{e(guvenli_link(k["link"]))}" rel="noopener noreferrer" target="_blank">'
-                  f'{e(k["baslik"])}</a></li>' for k in liste)
+                  f'{e(k["baslik"])}</a>{_iz_bilgisi(k)}</li>' for k in liste)
         + "</ul></li>"
         for ad, liste in sorted(yayinlar.items(), key=lambda x: x[0].lower()))
 
@@ -485,6 +573,10 @@ def olay_sayfasi(o, kok="../"):
         ad = "Kritik aday" if p["kritik_aday"] else "Öncelik"
         onem += f'<div><dt>{ad}</dt><dd>{int(p["puan"])}/5</dd></div>'
 
+    iz_notu = ('<p class="aciklama">İzlenebilirlik, adres, tarih, yayıncı ve başlık bilgilerinin '
+               'tamlığını ölçer. Her alan 25 puandır. Haber doğruluğunu ölçmez.</p>'
+               if any(k.get("izlenebilirlik") is not None for k in kaynaklar) else "")
+    gecmis_link = ""
     gecmis = ""
     if o.get("gecmis"):
         satirlar = "".join(
@@ -493,8 +585,11 @@ def olay_sayfasi(o, kok="../"):
             f'{e(h["baslik"])}</a> ({e(h["kaynak"] or "")})'
             f'<details><summary>Eşleşen güncel başlık</summary>{e(h["dayanak"])}</details></li>'
             for h in o["gecmis"])
-        gecmis = f"<h2>Aynı aktör ve konudaki önceki haberler</h2><ul>{satirlar}</ul>"
+        gecmis_link = '<a href="#gecmis">Geçmiş</a>'
+        gecmis = (f'<section id="gecmis" class="kart"><h2>Aynı aktör ve konudaki önceki haberler</h2>'
+                  f'<ul>{satirlar}</ul></section>')
     govde = f"""<article class="olay-sayfa b-{b}">
+  <header class="dosya-bas">
   <a class="bolge-adi" href="{kok}bolge/{b}.html">{e(bolge_adi(o["bolge"]))}</a>
   <h1>{e(o["baslik"])}</h1>
   <dl class="olgular">
@@ -503,15 +598,32 @@ def olay_sayfasi(o, kok="../"):
     <div><dt>İlk haber</dt><dd>{tarih_saat(ilk)}</dd></div>
     <div><dt>Son haber</dt><dd>{tarih_saat(son)}</dd></div>{onem}
   </dl>
+  <nav class="kestirme" aria-label="Dosya bölümleri">
+    <a href="#analiz">Analiz</a><a href="#zaman">Zaman çizelgesi</a>
+    <a href="#yayinlar">Kaynaklar</a>{gecmis_link}
+  </nav>
+  </header>
+  <div class="dosya-grid">
+  <section class="kart ozet-kart"><h2>Olay özeti</h2>
   {ozet}
   {etiketler}
+  </section>
+  {_arastirma(o)}
+  <div class="dosya-akis">
+  {_karsilastirma(o)}
+  <section class="kart">
   <h2 id="zaman">Zaman çizelgesi</h2>
   <p class="aciklama">Haberler yayın saatine göre sıralı (İstanbul saati). Başlığa tıklayınca haber kaynağında açılır.</p>
   {dil_filtre}
   <ol class="cizelge">{cizelge_html}</ol>
+  </section>
   {gecmis}
+  <section class="kart">
   <h2 id="yayinlar">Yayın kuruluşlarına göre kaynaklar</h2>
+  {iz_notu}
   <ul class="kaynaklar">{kaynak_listesi}</ul>
+  </section>
+  </div></div>
 </article>"""
     return sayfa(f"{o['baslik']} | DipWatch", govde, kok, aciklama=(o.get("ozet") or o["baslik"])[:200], tur="article")
 
