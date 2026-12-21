@@ -3,7 +3,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import bolge, dogrulama, zaman_konum, oncelik, hafiza
+from . import bolge, dogrulama, zaman_konum, oncelik, hafiza, strateji
 
 try:
     import numpy as np
@@ -101,4 +101,5 @@ def yaz(con, ayar):
             md.append(f"- [{k['kaynak']}: {k['baslik']}]({k['link']})")
         md.append("")
     (ayar.cikti_klasoru / "son_olaylar.md").write_text("\n".join(md), encoding="utf-8")
+    strateji.yaz(con, ayar.cikti_klasoru, datetime.fromisoformat(simdi))
     return len(olaylar)
