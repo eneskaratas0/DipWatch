@@ -56,7 +56,9 @@ class TekrarTestleri(unittest.TestCase):
     def test_ortak_baslik_atiflari(self):
         haberler = [dict(kaynak=k, baslik="Shared headline", ozet=s)
                     for k, s in [("A", "Details"), ("B", "Details"), ("C", "Other")]]
-        metin = summarize._haber_metni(haberler)
+        for h in haberler:
+            h["yayin"] = "2026-10-01"
+        metin = summarize._paket(haberler)[0]
         self.assertEqual(metin.count("Shared headline"), 1)
         self.assertEqual(metin.count("Details"), 1)
         self.assertIn("[A, B]", metin)

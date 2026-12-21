@@ -67,7 +67,7 @@ class SahteClaude:
             es = [{"yeni": int(yeni[0].split(":")[0]), "mevcut": int(mevcut[0].split(":")[0])}] if yeni and mevcut else []
             veri = {"eslesmeler": es}
         else:
-            veri = {"baslik": "Test başlığı", "ozet": "Test özeti.", "bolge": "orta_dogu",
+            veri = {"baslik": "Test başlığı", "cumleler": [{"metin": "Test özeti.", "kaynaklar": [next(iter(json.loads(icerik)["haber"]))]}], "bolge": "orta_dogu",
                     "ulkeler": ["İran"], "etiketler": ["nükleer"], "onem": 3}
         return SimpleNamespace(stop_reason="end_turn",
                                content=[SimpleNamespace(type="text", text=json.dumps(veri, ensure_ascii=False))])
@@ -125,7 +125,7 @@ def calistir():
     sahte = SahteClaude()
     ana.tur(ayar, client=sahte, gom=False, bot=False)
     iran = con.execute("SELECT o.* FROM olay o JOIN haber h ON h.olay_id=o.id WHERE h.baslik LIKE '%UAEA%'").fetchone()
-    assert iran["haber_sayisi"] == 3 and iran["tr_ozet"] == "Test özeti.", dict(iran)
+    assert iran["haber_sayisi"] == 3 and iran["tr_ozet"].startswith("Test özeti. ["), dict(iran)
     for c in sahte.cagrilar:
         assert c["output_config"]["format"]["type"] == "json_schema" and c["fallbacks"] == "default"
 
@@ -444,7 +444,7 @@ def test_ucretsiz_saglayici_zinciri():
         if "YENİ:" in icerik:
             veri = {"eslesmeler": []}
         else:
-            veri = {"baslik": "Ücretsiz başlık", "ozet": "Ücretsiz özet.", "bolge": "uydurma_bolge",
+            veri = {"baslik": "Ücretsiz başlık", "cumleler": [{"metin": "Ücretsiz özet.", "kaynaklar": [next(iter(json.loads(icerik)["haber"]))]}], "bolge": "uydurma_bolge",
                     "ulkeler": ["İran"], "etiketler": [], "onem": 4}
         metin = "```json\n" + json.dumps(veri, ensure_ascii=False) + "\n```"
         return io.BytesIO(json.dumps({"choices": [{"message": {"content": metin}}]}).encode())
@@ -460,7 +460,7 @@ def test_ucretsiz_saglayici_zinciri():
         summarize.urllib.request.urlopen = eski
     con = db.baglan(ayar.veritabani)
     ozetli = con.execute("SELECT * FROM olay WHERE tr_ozet IS NOT NULL").fetchall()
-    assert ozetli and all(o["tr_ozet"] == "Ücretsiz özet." and o["bolge"] is None for o in ozetli), \
+    assert ozetli and all(o["tr_ozet"].startswith("Ücretsiz özet. [") and o["bolge"] is None for o in ozetli), \
         [dict(o) for o in ozetli]
     # Gemini bir kez 429 verdi, sonra dinlendirildi: geri kalan tüm istekler Groq'a gitmeli
     assert sum("googleapis" in u for u, _ in cagrilar) == 1, [u for u, _ in cagrilar]
