@@ -12,11 +12,11 @@ def desen(s):
 
 _KONU = {
     "diplomatik": desen(r"diploma(?:si|tik|cy|tic)|summit|zirve\w*|müzakere\w*|negotiations?|peace talks|antlaşma\w*|treaty|ateşkes\w*|ceasefire|sanctions?|yaptırım\w*"),
-    "askeri": desen(r"military|asker[iî]|ordu|army|missiles?|füze\w*|air[ -]?strikes?|hava saldırı\w*|invasion|işgal\w*|war|savaş\w*|NATO|troops|drone strikes?"),
+    "askeri": desen(r"arms sales?|arms exports?|silah satışı|hypersonic|hipersonik|military|asker[iî]|ordu|army|missiles?|füze\w*|air[ -]?strikes?|hava saldırı\w*|invasion|işgal\w*|war|savaş\w*|NATO|troops|drone strikes?"),
     "ekonomik": desen(r"econom\w*|ekonomi\w*|tariffs?|gümrük\w*|inflation|enflasyon\w*|central bank|merkez bankası|oil prices?|petrol fiyat\w*|sanctions?|yaptırım\w*|interest rates?|faiz\w*"),
 }
 _TR = desen(r"Türkiye|Turkiye|Turkey|Turkish|Türk|Ankara|Erdoğan|Erdogan|TBMM|TSK|TCMB")
-_ETKI = desen(r"NATO|UN Security Council|BM Güvenlik Konseyi|border\w*|sınır\w*|Strait of Hormuz|Hürmüz|Black Sea|Karadeniz|nuclear|nükleer|ceasefire|ateşkes\w*|sanctions?|yaptırım\w*")
+_ETKI = desen(r"arms sales?|silah satışı|military base|askeri üs|ballistic missiles?|balistik füze|hypersonic|hipersonik|NATO|UN Security Council|BM Güvenlik Konseyi|border\w*|sınır\w*|Strait of Hormuz|Hürmüz|Black Sea|Karadeniz|nuclear|nükleer|ceasefire|ateşkes\w*|sanctions?|yaptırım\w*")
 _ACIL = desen(r"missile attacks?|missile strikes?|ballistic missile launch|cross-border attack|nuclear strike|balistik füze fırlatıldı|air[ -]?strikes?|invasion|declares war|ceasefire collapses|füze saldırı\w*|hava saldırı\w*|işgal başladı|savaş ilan etti|ateşkes bozuldu")
 _BELIRSIZ = desen(r"could|may|might|would|if|denies|denied|no|not|fears?|threatens?|planned|possible|olası|iddia\w*|yalanla\w*|tehdit\w*|olabilir|planlı\w*|önledi|önlendi")
 _RUTIN = desen(r"daily briefing|morning briefing|weekend edition|photos of the day|day in pictures|günün fotoğrafları|günün özeti|gazete manşetleri")

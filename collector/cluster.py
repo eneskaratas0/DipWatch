@@ -153,9 +153,12 @@ def _celiski(a, b):
     return bool(aileler - {t for t, _ in a & b})
 
 
+_SAYFA_SONU = re.compile(r"\s+[-–|]\s+latest news, videos and opinion\s*$", re.I)
+
+
 def _kanit(h):
     baslik = h["baslik"]
-    terimler = {t for t in kelimeler(baslik) if not t.isdigit() and t not in _TAKVIM}
+    terimler = {t for t in kelimeler(_SAYFA_SONU.sub("", baslik)) if not t.isdigit() and t not in _TAKVIM}
     try:
         zaman = datetime.fromisoformat(h["yayin"]).timestamp()
     except (TypeError, ValueError, OSError, OverflowError):
