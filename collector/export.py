@@ -3,7 +3,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import bolge
+from . import bolge, dogrulama
 
 try:
     import numpy as np
@@ -60,7 +60,10 @@ def olaylari_getir(con, saat: int):
             "onem": o["onem"],
             "ilk_haber": o["olusma"], "son_haber": o["guncelleme"],
             "kaynak_sayisi": o["kaynak_sayisi"],
-            "kaynaklar": [{"kaynak": h["kaynak"], "baslik": h["baslik"], "link": h["link"],
+            "dogrulama": dogrulama.degerlendir(haberler),
+            "kaynaklar": [{"yayinci": dogrulama.yayinci(h["kaynak"]),
+                           "izlenebilirlik": dogrulama.izlenebilirlik(h),
+                           "kaynak": h["kaynak"], "baslik": h["baslik"], "link": h["link"],
                            "dil": h["dil"], "yayin": h["yayin"], "tur": h["icerik_turu"]} for h in haberler],
         })
     return sonuc
@@ -71,7 +74,8 @@ def yaz(con, ayar):
     ayar.cikti_klasoru.mkdir(parents=True, exist_ok=True)
     simdi = datetime.now(timezone.utc).isoformat(timespec="seconds")
     (ayar.cikti_klasoru / "events.json").write_text(
-        json.dumps({"olusturulma": simdi, "olaylar": olaylar}, ensure_ascii=False, indent=1),
+        json.dumps({"olusturulma": simdi, "olaylar": olaylar,
+                    "kaynak_profilleri": dogrulama.kaynak_profilleri(olaylar)}, ensure_ascii=False, indent=1),
         encoding="utf-8")
 
     md = [f"# DipWatch: son {ayar.export_saat} saat", f"_Güncelleme: {simdi} UTC_", ""]
@@ -81,6 +85,7 @@ def yaz(con, ayar):
         yildiz = "★" * (o["onem"] or 0)
         md.append(f"## {o['baslik']} {yildiz}".rstrip())
         md.append(f"*{o['bolge']} · {o['kaynak_sayisi']} kaynak · son: {o['son_haber'][:16].replace('T', ' ')}*")
+        md.append(f"Kaynak değerlendirmesi · {o['dogrulama']['durum']}")
         if o["ozet"]:
             md += ["", o["ozet"]]
         md.append("")

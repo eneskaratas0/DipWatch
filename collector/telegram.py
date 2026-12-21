@@ -107,6 +107,8 @@ def mesaj_metni(olay: dict, kurallar: Kurallar, onceki_kaynak: int | None = None
         ust = f"📈 <b>Olay büyüyor</b> ({onceki_kaynak} → {olay['kaynak_sayisi']} kaynak)"
     bolge = BOLGE_ADLARI.get(olay["bolge"], olay["bolge"])
     bilgi = [bolge, f"{olay['kaynak_sayisi']} kaynak", f"son haber {_saat(olay['son_haber'])}"]
+    if olay.get("dogrulama"):
+        bilgi.append(olay["dogrulama"]["durum"])
     if olay["onem"]:
         bilgi.append("★" * olay["onem"])
     satirlar = [ust, "", f"<b>{e(_kisalt(olay['baslik'], 300))}</b>", f"<i>{e(' · '.join(bilgi))}</i>"]
