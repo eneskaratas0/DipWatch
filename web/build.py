@@ -459,6 +459,15 @@ def olay_sayfasi(o, kok="../"):
         ad = "Kritik aday" if p["kritik_aday"] else "Öncelik"
         onem += f'<div><dt>{ad}</dt><dd>{int(p["puan"])}/5</dd></div>'
 
+    gecmis = ""
+    if o.get("gecmis"):
+        satirlar = "".join(
+            f'<li>{e(tarih_saat(zaman(h["yayin"])))} · {e(h["aktor"])} · {e(h["konu"])} · '
+            f'<a href="{e(guvenli_link(h["link"] or ""))}" rel="noopener noreferrer" target="_blank">'
+            f'{e(h["baslik"])}</a> ({e(h["kaynak"] or "")})'
+            f'<details><summary>Eşleşen güncel başlık</summary>{e(h["dayanak"])}</details></li>'
+            for h in o["gecmis"])
+        gecmis = f"<h2>Aynı aktör ve konudaki önceki haberler</h2><ul>{satirlar}</ul>"
     govde = f"""<article class="olay-sayfa b-{b}">
   <a class="bolge-adi" href="{kok}bolge/{b}.html">{e(bolge_adi(o["bolge"]))}</a>
   <h1>{e(o["baslik"])}</h1>
@@ -474,6 +483,7 @@ def olay_sayfasi(o, kok="../"):
   <p class="aciklama">Haberler yayın saatine göre sıralı (İstanbul saati). Başlığa tıklayınca haber kaynağında açılır.</p>
   {dil_filtre}
   <ol class="cizelge">{cizelge_html}</ol>
+  {gecmis}
   <h2>Yayın kuruluşlarına göre kaynaklar</h2>
   <ul class="kaynaklar">{kaynak_listesi}</ul>
 </article>"""

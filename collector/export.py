@@ -3,7 +3,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import bolge, dogrulama, zaman_konum, oncelik
+from . import bolge, dogrulama, zaman_konum, oncelik, hafiza
 
 try:
     import numpy as np
@@ -76,6 +76,7 @@ def olaylari_getir(con, saat: int):
 
 def yaz(con, ayar):
     olaylar = olaylari_getir(con, ayar.export_saat)
+    hafiza.bagla(con, olaylar)
     ayar.cikti_klasoru.mkdir(parents=True, exist_ok=True)
     simdi = datetime.now(timezone.utc).isoformat(timespec="seconds")
     (ayar.cikti_klasoru / "events.json").write_text(
