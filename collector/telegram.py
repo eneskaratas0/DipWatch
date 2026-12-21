@@ -47,6 +47,8 @@ class Kurallar:
     anahtar_kelimeler: list = field(default_factory=list)
     min_kaynak: int = 2
     min_onem: int = 0
+    min_oncelik: int = 0
+    rutinleri_ele: bool = False
     buyume_esigi: int = 3
     tur_basina_en_fazla: int = 10
     gosterilecek_kaynak: int = 6
@@ -81,6 +83,9 @@ def uyuyor_mu(olay: dict, kurallar: Kurallar) -> bool:
         return False
     if kurallar.min_onem and (olay["onem"] or 0) < kurallar.min_onem:
         return False
+    p = olay.get("oncelik", {})
+    if p.get("puan", 0) < kurallar.min_oncelik or (kurallar.rutinleri_ele and p.get("tekrar_rutin") and not p.get("kritik_aday")):
+        return False
     if not kurallar.bolgeler and not kurallar.anahtar_kelimeler:
         return True
     return olay["bolge"] in kurallar.bolgeler or bool(eslesen_kelimeler(olay, kurallar.anahtar_kelimeler))
@@ -107,6 +112,8 @@ def mesaj_metni(olay: dict, kurallar: Kurallar, onceki_kaynak: int | None = None
         ust = f"📈 <b>Olay büyüyor</b> ({onceki_kaynak} → {olay['kaynak_sayisi']} kaynak)"
     bolge = BOLGE_ADLARI.get(olay["bolge"], olay["bolge"])
     bilgi = [bolge, f"{olay['kaynak_sayisi']} kaynak", f"son haber {_saat(olay['son_haber'])}"]
+    if olay.get("oncelik", {}).get("kritik_aday"):
+        bilgi.append("⚠ Kritik aday")
     if olay.get("dogrulama"):
         bilgi.append(olay["dogrulama"]["durum"])
     if olay["onem"]:
@@ -217,8 +224,9 @@ def bildir(con, ayar, bot=None, kurallar: Kurallar | None = None, bekleme: float
             gonderilecek.append((o, None))
         elif kurallar.buyume_esigi and o["kaynak_sayisi"] >= k["kaynak_sayisi"] + kurallar.buyume_esigi:
             gonderilecek.append((o, k))
-    # yeni olaylar önce, sonra en çok kaynaklılar
-    gonderilecek.sort(key=lambda x: (x[1] is not None, -(x[0]["onem"] or 0), -x[0]["kaynak_sayisi"]))
+    # Yalnız mevcut filtrelerden geçen bildirimlerin sırasını değiştir.
+    gonderilecek.sort(key=lambda x: (not x[0]["oncelik"]["kritik_aday"], x[1] is not None,
+                                    -x[0]["oncelik"]["puan"], -x[0]["kaynak_sayisi"]))
 
     gonderilen = 0
     for o, k in gonderilecek[:kurallar.tur_basina_en_fazla]:

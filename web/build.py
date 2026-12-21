@@ -220,6 +220,9 @@ def olay_satiri(o, kok, olusturulma, manset=False):
     son = zaman(o["son_haber"])
     b = e(o["bolge"])
     onem = f'<span class="onem">önem {o["onem"]}/5</span>' if o.get("onem") else ""
+    if p := o.get("oncelik"):
+        etiket = "Kritik aday" if p["kritik_aday"] else "Öncelik"
+        onem = f'<span class="onem">{etiket} {int(p["puan"])}/5</span>'
     ozet = f'<p class="ozet">{e(o["ozet"])}</p>' if o.get("ozet") else ""
     kaynak_ozeti = "" if o.get("ozet") else _kaynak_ozeti_satiri(o)
     bd = _baslik_dili(o)
@@ -267,9 +270,11 @@ def gunlere_bol(olaylar):
             gunler[d.date()].append(o)
     sirali = sorted(gunler.items(), reverse=True)
     for _, liste in sirali:
-        # önem ve kaynak sayısı çok olan üstte; eşitlikte en yeni üstte
+        # Eski arşivlerde model puanını kullan.
         liste.sort(key=lambda o: o["son_haber"], reverse=True)
-        liste.sort(key=lambda o: (-(o.get("onem") or 0), -o["kaynak_sayisi"]))
+        liste.sort(key=lambda o: (not o.get("oncelik", {}).get("kritik_aday"),
+                                  -o.get("oncelik", {}).get("puan", o.get("onem") or 0),
+                                  -o["kaynak_sayisi"]))
     return sirali
 
 
@@ -450,6 +455,10 @@ def olay_sayfasi(o, kok="../"):
         for ad, liste in sorted(yayinlar.items(), key=lambda x: x[0].lower()))
 
     onem = f'<div><dt>Önem</dt><dd>{o["onem"]}/5</dd></div>' if o.get("onem") else ""
+    if p := o.get("oncelik"):
+        ad = "Kritik aday" if p["kritik_aday"] else "Öncelik"
+        onem += f'<div><dt>{ad}</dt><dd>{int(p["puan"])}/5</dd></div>'
+
     govde = f"""<article class="olay-sayfa b-{b}">
   <a class="bolge-adi" href="{kok}bolge/{b}.html">{e(bolge_adi(o["bolge"]))}</a>
   <h1>{e(o["baslik"])}</h1>

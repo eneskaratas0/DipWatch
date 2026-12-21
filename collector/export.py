@@ -3,7 +3,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import bolge, dogrulama, zaman_konum
+from . import bolge, dogrulama, zaman_konum, oncelik
 
 try:
     import numpy as np
@@ -49,6 +49,7 @@ def olaylari_getir(con, saat: int):
         haberler = [dict(r) for r in con.execute(
             """SELECT kaynak, bolge, dil, baslik, ozet, link, yayin, eklenme, icerik_turu, vektor
                FROM haber WHERE olay_id=? ORDER BY yayin, id""", (o["id"],))]
+        durum = dogrulama.degerlendir(haberler)
         sonuc.append({
             "id": o["id"],
             "baslik": o["tr_baslik"] or _baslik_sec(haberler),
@@ -62,12 +63,14 @@ def olaylari_getir(con, saat: int):
             "ilk_haber": o["olusma"], "son_haber": o["guncelleme"],
             "kaynak_sayisi": o["kaynak_sayisi"],
             "kronoloji": zaman_konum.kronoloji(haberler, simdi),
-            "dogrulama": dogrulama.degerlendir(haberler),
+            "dogrulama": durum,
+            "oncelik": oncelik.hesapla(haberler, durum, o["onem"], simdi),
             "kaynaklar": [{"yayinci": dogrulama.yayinci(h["kaynak"]),
                            "izlenebilirlik": dogrulama.izlenebilirlik(h),
                            "kaynak": h["kaynak"], "baslik": h["baslik"], "link": h["link"],
                            "dil": h["dil"], "yayin": h["yayin"], "tur": h["icerik_turu"]} for h in haberler],
         })
+    sonuc.sort(key=lambda o: (o["oncelik"]["kritik_aday"], o["oncelik"]["puan"]), reverse=True)
     return sonuc
 
 
@@ -88,6 +91,8 @@ def yaz(con, ayar):
         md.append(f"## {o['baslik']} {yildiz}".rstrip())
         md.append(f"*{o['bolge']} · {o['kaynak_sayisi']} kaynak · son: {o['son_haber'][:16].replace('T', ' ')}*")
         md.append(f"Kaynak değerlendirmesi · {o['dogrulama']['durum']}")
+        bilgi = o["oncelik"]
+        md.append(f"Öncelik {bilgi['puan']}/5" + (" · Kritik aday" if bilgi["kritik_aday"] else ""))
         if o["ozet"]:
             md += ["", o["ozet"]]
         md.append("")
