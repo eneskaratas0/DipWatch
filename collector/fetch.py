@@ -182,6 +182,8 @@ def _besleme_cek(k, url, zaman_asimi):
             ozet = ""  # GN açıklaması yalnızca başlığın tekrarı
         else:
             ozet = temizle(e.get("summary", ""))
+        if k.ad == "Reuters" and re.search(r"\|\s*Stock Price & Latest News\s*$", baslik, re.I):
+            continue
         if gecersiz_baslik_mi(baslik) or (haric_desen and haric_desen.search(baslik)):
             continue
         tarih = kaynak_tarihi(e)

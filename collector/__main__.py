@@ -87,8 +87,7 @@ def gomme_ile_birlestir(con, ayar, gom, adaylar, g=None) -> list[tuple[int, int]
     uygulanan = []
     for zayif_id, guclu_id in embed.birlestirme_onerileri(con, ayar, adaylar):
         hedef = cluster.kok_olay(con, guclu_id)
-        if hedef != cluster.kok_olay(con, zayif_id):
-            cluster.birlestir(con, hedef, zayif_id)
+        if cluster.birlestir(con, hedef, zayif_id):
             if g is not None:
                 g.birlestir_ici(hedef, zayif_id)
             uygulanan.append((hedef, zayif_id))
@@ -106,8 +105,7 @@ def _birlesim_ve_ozet(con, ayar, client, acilan):
     if ayar.llm_birlestirme and getattr(client, "birlestirme", True):
         for yeni_id, mevcut_id in summarize.birlestirme_onerileri(con, ayar, client, acilan):
             hedef = cluster.kok_olay(con, mevcut_id)
-            if hedef != cluster.kok_olay(con, yeni_id):
-                cluster.birlestir(con, hedef, yeni_id)
+            if cluster.birlestir(con, hedef, yeni_id):
                 birlesen += 1
         con.commit()
     return birlesen, summarize.ozetle(con, ayar, client)

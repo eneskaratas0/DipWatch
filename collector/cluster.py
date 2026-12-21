@@ -2,7 +2,7 @@
 
 Yöntem: başlık (x2) + açıklama üzerinden TF-IDF vektörü; her yeni haber, son
 `olay_penceresi_saat` içinde güncellenmiş olayların merkez vektörüyle karşılaştırılır.
-Benzerlik eşiği aşılırsa o olaya katılır, aşılmazsa yeni olay açılır.
+Eşiği geçen adaylar için başlık, yayın zamanı ve konu uyumu da aranır.
 Kelimeler ilk 6 harfe kırpılır: Türkçe ekleri ve İngilizce çoğulları kabaca toparlar.
 
 Bir olayın vektörü, kümeye katılan SON `PENCERE_N` haberin terimleriyle sınırlıdır (ilk haberin
@@ -74,6 +74,64 @@ def belge_ayirt_edici(h) -> set[str]:
     return ayirt_edici(h["baslik"]) | ayirt_edici(h["ozet"] or "")
 
 
+# Takvim sözcükleri ve tek başına bir yıl olay kanıtı sayılmaz.
+_TAKVIM = set(kelimeler("""
+January February April June July August September October November December
+Jan Feb Mar Apr Jun Jul Aug Sep Oct Nov Dec
+Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık
+"""))
+
+# Bağlamı farklı olsa da aynı kişi veya kurumu içeren başlıklar yüksek puan alabilir.
+# Birden fazla eylemi açıkça ilişkilendiren başlıklarda kesin bir engel koyma.
+_KONULAR = (
+    re.compile(r"\b(?:sanctions?|sanctioned|yaptırım\w*|ambargo\w*|embargo\w*)\b", re.I),
+    re.compile(r"\b(?:drills?|military exercises?|naval exercises?|tatbikat\w*)\b", re.I),
+    re.compile(r"\b(?:talks|negotiations?|müzakere\w*|görüşme\w*)\b", re.I),
+)
+_NOBEL = (
+    re.compile(r"\b(?:peace|barış)\b", re.I),
+    re.compile(r"\b(?:literature|edebiyat)\b", re.I),
+    re.compile(r"\b(?:chemistry|kimya)\b", re.I),
+    re.compile(r"\b(?:physics|fizik)\b", re.I),
+    re.compile(r"\b(?:medicine|tıp)\b", re.I),
+    re.compile(r"\b(?:economics|ekonomi)\b", re.I),
+)
+
+
+def _etiketler(baslik):
+    if re.search(r"\bnobel", baslik, re.I):
+        return {("nobel", i) for i, desen in enumerate(_NOBEL) if desen.search(baslik)}
+    return {("eylem", i) for i, desen in enumerate(_KONULAR) if desen.search(baslik)}
+
+
+def _celiski(a, b):
+    return any(tur == diger for tur, _ in a for diger, _ in b) and a.isdisjoint(b)
+
+
+def _kanit(h):
+    baslik = h["baslik"]
+    terimler = {t for t in kelimeler(baslik) if not t.isdigit() and t not in _TAKVIM}
+    try:
+        zaman = datetime.fromisoformat(h["yayin"]).timestamp()
+    except (TypeError, ValueError, OSError, OverflowError):
+        zaman = None
+    return terimler, _etiketler(baslik), zaman
+
+
+def _uyumlu(kanit, kayitlar, saniye):
+    kelime, etiket, zaman = kanit
+    eslesti = False
+    for _, _, (diger, etiketler, tarih) in kayitlar:
+        if zaman is None or tarih is None or abs(zaman - tarih) > saniye:
+            continue
+        if _celiski(etiket, etiketler):
+            return False
+        if not eslesti:
+            ortak = len(kelime & diger)
+            eslesti = ortak >= 2 and ortak * 4 >= min(len(kelime), len(diger))
+    return eslesti
+
+
 class Gruplayici:
     def __init__(self, con, ayar):
         self.con, self.ayar = con, ayar
@@ -88,12 +146,12 @@ class Gruplayici:
         # (terimler, ayırt_edici_terimler) çifti; en yeni haberler id DESC ile seçilir.
         gecici: dict[int, list] = {}
         for s in con.execute(
-            """SELECT h.olay_id, h.baslik, h.ozet FROM haber h JOIN olay o ON o.id = h.olay_id
+            """SELECT h.olay_id, h.baslik, h.ozet, h.yayin FROM haber h JOIN olay o ON o.id = h.olay_id
                WHERE o.guncelleme >= ? AND o.birlesti IS NULL ORDER BY h.id DESC""", (olay_sinir,)):
             liste = gecici.setdefault(s["olay_id"], [])
             if len(liste) < PENCERE_N:
-                liste.append((belge(s), belge_ayirt_edici(s)))
-        self.olaylar: dict[int, deque] = {oid: deque(kayit, maxlen=PENCERE_N) for oid, kayit in gecici.items()}
+                liste.append((belge(s), belge_ayirt_edici(s), _kanit(s)))
+        self.olaylar: dict[int, deque] = {oid: deque(reversed(kayit), maxlen=PENCERE_N) for oid, kayit in gecici.items()}
 
         self._olay_tf = {oid: self._tf(kayit) for oid, kayit in self.olaylar.items()}
 
@@ -106,7 +164,7 @@ class Gruplayici:
         # Yalnızca olayın haberleri değiştiğinde yenilenir. IDF her haberde değişir.
         sayac = Counter()
         ayirt = set()
-        for terimler, ayirt_terimler in kayitlar:
+        for terimler, ayirt_terimler, _ in kayitlar:
             sayac.update(terimler)
             ayirt |= ayirt_terimler
         return {t: (AYIRT_CARPAN if t in ayirt else 1.0) * (1 + math.log(c))
@@ -133,28 +191,31 @@ class Gruplayici:
         self._df_ekle(terimler)
         ayirt = belge_ayirt_edici(h)
         idf = {}
-        tf = self._tf([(terimler, ayirt)])
+        kanit = _kanit(h)
+        kayit = (terimler, ayirt, kanit)
+        tf = self._tf([kayit])
         hv = self._vektor(tf, idf)
         kelime_seti = set(hv)
-        en_iyi, skor = None, 0.0
-        for oid, olay_tf in self._olay_tf.items():
-            if kelime_seti.isdisjoint(olay_tf):
-                continue  # Ortak terim yoksa kosinüs benzerliği sıfırdır.
-            s = self._kos(hv, self._vektor(olay_tf, idf))
-            if s > skor:
-                en_iyi, skor = oid, s
         esik = self.ayar.benzerlik_esigi
         if _al(h, "icerik_turu", "haber") != "haber":
             # Explainer/analiz/canlı başlıklar genelde şablon ağırlıklı ve zaten var olan bir olayı
             # konu alır; tek başına yeni bir olay açmasın diye daha gevşek bir eşikle bağlanmaya çalışılır.
             esik *= 0.5
-        if en_iyi is not None and skor >= esik:
-            self.olaylar[en_iyi].append((terimler, ayirt))
+        pencere = self.ayar.olay_penceresi_saat * 3600
+        en_iyi, skor = None, 0.0
+        for oid, olay_tf in self._olay_tf.items():
+            if kelime_seti.isdisjoint(olay_tf):
+                continue  # Ortak terim yoksa kosinüs benzerliği sıfırdır.
+            s = self._kos(hv, self._vektor(olay_tf, idf))
+            if s >= esik and s > skor and _uyumlu(kanit, self.olaylar[oid], pencere):
+                en_iyi, skor = oid, s
+        if en_iyi is not None:
+            self.olaylar[en_iyi].append(kayit)
             self._olay_tf[en_iyi] = self._tf(self.olaylar[en_iyi])
             return en_iyi, False
         oid = self.con.execute("INSERT INTO olay (olusma, guncelleme) VALUES (?, ?)",
                                (h["yayin"], h["yayin"])).lastrowid
-        self.olaylar[oid] = deque([(terimler, ayirt)], maxlen=PENCERE_N)
+        self.olaylar[oid] = deque([kayit], maxlen=PENCERE_N)
         self._olay_tf[oid] = tf
         return oid, True
 
@@ -169,8 +230,7 @@ class Gruplayici:
             return
         del self._olay_tf[kaynak]
         hedef_kayit = self.olaylar.setdefault(hedef, deque(maxlen=PENCERE_N))
-        for terimler, ayirt in kayit:
-            hedef_kayit.append((terimler, ayirt))
+        hedef_kayit.extend(kayit)
         self._olay_tf[hedef] = self._tf(hedef_kayit)
 
 
@@ -195,8 +255,26 @@ def kok_olay(con, oid: int) -> int:
         oid = r["birlesti"]
 
 
-def birlestir(con, hedef: int, kaynak: int):
+def birlestir(con, hedef: int, kaynak: int) -> bool:
     """`kaynak` olayının haberlerini `hedef` olaya taşır."""
+    # Öneriler toplu gelir. Önceden taşınmış kaynağı yeni bir hedefe yönlendirme.
+    if hedef == kaynak or kok_olay(con, kaynak) != kaynak:
+        return False
+
+    def etiketler(oid):
+        satirlar = con.execute("SELECT baslik FROM haber WHERE olay_id=? ORDER BY id DESC LIMIT ?",
+                               (oid, PENCERE_N)).fetchall()
+        if not satirlar:
+            return None
+        sonuc = set()
+        for satir in satirlar:
+            sonuc.update(_etiketler(satir[0]))
+        return sonuc
+
+    a, b = etiketler(hedef), etiketler(kaynak)
+    if a is None or b is None or _celiski(a, b):
+        return False
     con.execute("UPDATE haber SET olay_id = ? WHERE olay_id = ?", (hedef, kaynak))
     con.execute("UPDATE olay SET birlesti = ?, haber_sayisi = 0 WHERE id = ?", (hedef, kaynak))
     olay_sayaclarini_guncelle(con, [hedef])
+    return True
