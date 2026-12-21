@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
-from .cluster import PENCERE_N
+from .cluster import PENCERE_N, _celiski, _etiketler, varliklar
 
 log = logging.getLogger("dipwatch.gomme")
 
@@ -60,21 +60,32 @@ def birlestirme_onerileri(con, ayar, adaylar: list[int] | None = None) -> list[t
     olaylara bakmak, zamanla birbirinden ayrı açılmış aynı olayı bir daha asla karşılaştırmaz).
     Eşiği geçen çiftte "zayıf" olan (daha az kaynaklı, eşitlikte daha yeni) ilk elemanda döner; böylece
     çağıran taraf küçük olayı köklü olana katar, tersini değil."""
-    sinir = (datetime.now(timezone.utc)
+    return [(r["kaynak"], r["hedef"]) for r in eslesmeler(con, ayar, adaylar)]
+
+
+def eslesmeler(con, ayar, adaylar=None, *, inceleme=False, simdi=None):
+    """En yakın uyumlu çiftler. İnceleme modunda eşik altı adaylar da gösterilir."""
+    sinir = ((simdi or datetime.now(timezone.utc))
              - timedelta(hours=ayar.gomme_birlestirme_penceresi_saat)).isoformat()
     # Merkez, olaya katılan SON PENCERE_N haberle sınırlıdır (h.id DESC): aksi halde çok habere ulaşan
     # bir olayın merkezi gittikçe genelleşip ("Houthi/Yemen" gibi ortak bir temaya) ilgisiz haberleri de
     # kendine çekerek mega-olaylar oluşturabilir (bkz. cluster.py'deki aynı mantık, PENCERE_N).
+    bilgiler = {}
     toplam: dict[int, np.ndarray] = {}
     kaynaklar: dict[int, int] = {}
     sayim: dict[int, int] = {}
     for s in con.execute(
-            """SELECT h.olay_id, h.vektor, o.kaynak_sayisi FROM haber h JOIN olay o ON o.id = h.olay_id
+            """SELECT h.olay_id, h.vektor, h.baslik, h.dil, o.kaynak_sayisi FROM haber h JOIN olay o ON o.id = h.olay_id
                WHERE o.birlesti IS NULL AND o.guncelleme >= ? AND h.vektor IS NOT NULL
                ORDER BY h.id DESC""", (sinir,)):
         oid = s["olay_id"]
         if sayim.get(oid, 0) >= PENCERE_N:
             continue
+        etiket, adlar, diller = bilgiler.setdefault(oid, (set(), set(), set()))
+        etiket.update(_etiketler(s["baslik"] or ""))
+        adlar.update(varliklar(s["baslik"] or ""))
+        if s["dil"]:
+            diller.add(s["dil"])
         v = np.frombuffer(s["vektor"], dtype=np.float32)
         toplam[oid] = toplam.get(oid, 0) + v
         kaynaklar[oid] = s["kaynak_sayisi"]
@@ -87,20 +98,27 @@ def birlestirme_onerileri(con, ayar, adaylar: list[int] | None = None) -> list[t
     sira = {oid: n for n, oid in enumerate(idler)}
     sorgu = [oid for oid in (adaylar if adaylar is not None else idler) if oid in sira]
 
-    oneriler = []
+    oneriler = {}
+    alt = ayar.gomme_esigi - (0.05 if inceleme else 0)
     for olay in sorgu:
         benz = merkez @ merkez[sira[olay]]
-        benz[sira[olay]] = -1
-        en_iyi = int(np.argmax(benz))
-        if benz[en_iyi] < ayar.gomme_esigi:
-            continue
-        hedef = idler[en_iyi]
-        zayif, guclu = olay, hedef
-        if (kaynaklar[zayif], -zayif) > (kaynaklar[guclu], -guclu):
-            zayif, guclu = guclu, zayif
-        oneriler.append((zayif, guclu))
-        if log.isEnabledFor(logging.DEBUG):
-            b = [con.execute("SELECT baslik FROM haber WHERE olay_id=? LIMIT 1", (o,)).fetchone()[0]
-                 for o in (zayif, guclu)]
-            log.debug("%.2f  %s  <->  %s", benz[en_iyi], b[0][:70], b[1][:70])
-    return list(dict.fromkeys(oneriler))  # A ve B birbirini önerdiyse tekrarı at
+        benz[sira[olay]] = -np.inf
+        etiket, adlar, diller = bilgiler[olay]
+        for i in sorted(np.flatnonzero(benz >= alt), key=lambda n: -benz[n]):
+            hedef = idler[i]
+            diger, isimler, diller2 = bilgiler[hedef]
+            if _celiski(etiket, diger):
+                continue
+            ortak = sorted(adlar & isimler)
+            capraz = bool(diller and diller2 and diller.isdisjoint(diller2))
+            otomatik = bool(benz[i] >= ayar.gomme_esigi)
+            if not otomatik and capraz and not ortak:
+                continue
+            zayif, guclu = sorted((olay, hedef), key=lambda x: (kaynaklar[x], -x))
+            oneriler[zayif, guclu] = dict(
+                kaynak=zayif, hedef=guclu, puan=round(float(benz[i]) * 100, 3),
+                diller_arasi=capraz, ortak=ortak,
+                diller=[sorted(bilgiler[x][2]) for x in (zayif, guclu)], esik_ustu=otomatik)
+            log.debug("Olay adayı %s → %s, benzerlik %.2f", zayif, guclu, benz[i])
+            break
+    return list(oneriler.values())

@@ -98,14 +98,58 @@ _NOBEL = (
 )
 
 
+# Yalnızca açık adları eşleştir. "US" zamir, "Özel" sıfat da olabilir.
+_ADLAR = {
+    "ülke": {
+        "ABD": r"ABD|US|USA|U\.S\.?|(?i:United States)",
+        "Türkiye": r"Türkiye|Turkey",
+        "Rusya": r"(?i:Russia|Rusya)",
+        "İran": r"(?i:Iran)",
+        "Çin": r"(?i:China|Çin)",
+        "Güney Kore": r"(?i:South Korea|Güney Kore)",
+        "Ukrayna": r"(?i:Ukraine|Ukrayna)",
+    },
+    "kurum": {
+        "AB": r"AB|EU|(?i:Avrupa Birliği|European Union)",
+        "AP": r"(?i:Avrupa Parlamentosu|European Parliament)",
+        "BM": r"BM|UN|(?i:Birleşmiş Milletler|United Nations)",
+        "NATO": r"NATO",
+        "İETT": r"İETT|IETT",
+    },
+    "kişi": {
+        "Erdoğan": r"Erdoğan|Erdogan",
+        "Trump": r"Trump",
+        "Putin": r"Putin",
+        "Özel": r"Özgür Özel|Özel(?=['’](?:den|in|e|i)\b)",
+    },
+}
+_DESENLER = [(tur, ad, re.compile(r"(?<!\w)(?:" + desen + r")(?!\w)"))
+             for tur, adlar in _ADLAR.items() for ad, desen in adlar.items()]
+
+
+def varliklar(baslik):
+    return {(tur, ad) for tur, ad, desen in _DESENLER if desen.search(baslik)}
+
+
 def _etiketler(baslik):
+    sonuc = set()
     if re.search(r"\bnobel", baslik, re.I):
-        return {("nobel", i) for i, desen in enumerate(_NOBEL) if desen.search(baslik)}
-    return {("eylem", i) for i, desen in enumerate(_KONULAR) if desen.search(baslik)}
+        sonuc.update(("nobel", i) for i, desen in enumerate(_NOBEL) if desen.search(baslik))
+    else:
+        sonuc.update(("eylem", i) for i, desen in enumerate(_KONULAR) if desen.search(baslik))
+    if re.search(r"\bÖzel['’](?:den|in|e|i)\b|Özgür Özel", baslik):
+        sonuc.add(("özel", "kişi"))
+    if re.search(r"\bözel\b", baslik):
+        sonuc.add(("özel", "sıfat"))
+    if re.search(r"\b(?:central asia|orta asya)\b", baslik, re.I):
+        sonuc.update(("asya aktörü", ad) for tur, ad in varliklar(baslik) if tur == "ülke")
+    return sonuc
 
 
 def _celiski(a, b):
-    return any(tur == diger for tur, _ in a for diger, _ in b) and a.isdisjoint(b)
+    # Bir ailedeki ortak etiket başka bir ailedeki çelişkiyi gizlemesin.
+    aileler = {t for t, _ in a} & {t for t, _ in b}
+    return bool(aileler - {t for t, _ in a & b})
 
 
 def _kanit(h):
