@@ -3,7 +3,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import bolge, dogrulama
+from . import bolge, dogrulama, zaman_konum
 
 try:
     import numpy as np
@@ -40,14 +40,15 @@ def _baslik_sec(haberler):
 
 
 def olaylari_getir(con, saat: int):
-    sinir = (datetime.now(timezone.utc) - timedelta(hours=saat)).isoformat()
+    simdi = datetime.now(timezone.utc)
+    sinir = (simdi - timedelta(hours=saat)).isoformat()
     sonuc = []
     for o in con.execute(
             """SELECT * FROM olay WHERE birlesti IS NULL AND haber_sayisi > 0 AND guncelleme >= ?
                ORDER BY COALESCE(onem, 0) DESC, kaynak_sayisi DESC, guncelleme DESC""", (sinir,)):
         haberler = [dict(r) for r in con.execute(
-            """SELECT kaynak, bolge, dil, baslik, ozet, link, yayin, icerik_turu, vektor
-               FROM haber WHERE olay_id=? ORDER BY yayin""", (o["id"],))]
+            """SELECT kaynak, bolge, dil, baslik, ozet, link, yayin, eklenme, icerik_turu, vektor
+               FROM haber WHERE olay_id=? ORDER BY yayin, id""", (o["id"],))]
         sonuc.append({
             "id": o["id"],
             "baslik": o["tr_baslik"] or _baslik_sec(haberler),
@@ -60,6 +61,7 @@ def olaylari_getir(con, saat: int):
             "onem": o["onem"],
             "ilk_haber": o["olusma"], "son_haber": o["guncelleme"],
             "kaynak_sayisi": o["kaynak_sayisi"],
+            "kronoloji": zaman_konum.kronoloji(haberler, simdi),
             "dogrulama": dogrulama.degerlendir(haberler),
             "kaynaklar": [{"yayinci": dogrulama.yayinci(h["kaynak"]),
                            "izlenebilirlik": dogrulama.izlenebilirlik(h),

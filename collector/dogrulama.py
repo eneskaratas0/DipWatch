@@ -1,10 +1,11 @@
 """Olay düzeyinde kaynak çeşitliliği ve inceleme sinyalleri."""
 import re
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from .tekrar import baslik_anahtari
+from .zaman_konum import zaman, konum, kaza_etiketleri
 
 
 def yayinci(ad):
@@ -64,13 +65,38 @@ def _uyusmaz(a, b):
     return (a[1] is not None and a[1] < b[0]) or (b[1] is not None and b[1] < a[0])
 
 
+def _guncelleme(haberler, j, i, tur, onceki, deger):
+    if tur == "tutum" or onceki[1] is None or deger[0] <= onceki[1]:
+        return None
+    bas = zaman(haberler[j].get("yayin"))
+    son = zaman(haberler[i].get("yayin"))
+    if not bas or not son or not bas < son:
+        return None
+    ortak = set(konum(haberler[j]["baslik"])["ulkeler"]) & set(konum(haberler[i]["baslik"])["ulkeler"])
+    for k, h in enumerate(haberler):
+        t = zaman(h.get("yayin"))
+        b = h.get("baslik") or ""
+        if not t or not bas < t <= son:
+            continue
+        if k != i and not ortak.intersection(konum(b)["ulkeler"]):
+            continue
+        if re.search(r"\b(?:rises? to|rose to|yükseldi|çıktı)\b", b, re.I) and any(
+                tip == tur and sayi[0] == deger[0] for tip, sayi, _ in _iddialar(b)):
+            return k
+    return None
+
+
 def degerlendir(haberler):
     # Ortak yayıncı, açık ajans atfı veya aynı metinle bağlı kayıtlar tek gruptur.
     gruplar = {}
     nedenler = set()
     iddialar = defaultdict(list)
     uyarilar = []
-    for i, h in enumerate(haberler):
+    guncellemeler = []
+    sira = sorted(range(len(haberler)), key=lambda n: zaman(haberler[n].get("yayin")) or
+                  datetime.max.replace(tzinfo=timezone.utc))
+    for i in sira:
+        h = haberler[i]
         ad = yayinci(h.get("kaynak"))
         if not ad:
             continue
@@ -99,15 +125,26 @@ def degerlendir(haberler):
             for j, onceki, diger in iddialar[tur]:
                 if (i != j and _uyusmaz(deger, onceki) and len(kelime & diger) >= 2
                         and len(kelime & diger) >= 0.5 * len(kelime | diger)):
-                    uyarilar.append({"tur": tur, "kaynak_indeksleri": [j, i]})
+                    a = kaza_etiketleri(haberler[j]["baslik"])
+                    b = kaza_etiketleri(baslik)
+                    if any(t == u and x != y for t, x in a for u, y in b):
+                        uyarilar.append({"tur": "farklı kaza", "kaynak_indeksleri": [j, i]})
+                        break
+                    kanit = _guncelleme(haberler, j, i, tur, onceki, deger)
+                    if kanit is not None:
+                        guncellemeler.append({"tur": tur, "kaynak_indeksleri": [j, i], "kanit": kanit})
+                    else:
+                        uyarilar.append({"tur": tur, "kaynak_indeksleri": [j, i]})
                     break
             iddialar[tur].append((i, deger, kelime))
     n = len(set(gruplar.values()))
     durum = ("İnceleme gerekli" if uyarilar else "Kaynak belirsiz" if not n else
              "Tek kaynak grubu" if n == 1 else "İki kaynak grubu" if n == 2 else
              "En az üç kaynak grubu")
+    if guncellemeler and not uyarilar:
+        durum += " · Olası güncelleme"
     return {"durum": durum, "grup_sayisi": n, "tek_kaynak": n == 1,
-            "baglantilar": sorted(nedenler), "olasi_celiskiler": uyarilar}
+            "olasi_guncellemeler": guncellemeler, "baglantilar": sorted(nedenler), "olasi_celiskiler": uyarilar}
 
 
 def kaynak_profilleri(olaylar):

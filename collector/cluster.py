@@ -14,6 +14,7 @@ birbirinden ayrılır, aksi halde IDF'nin düşürdüğü ortak kelimeler üzeri
 Farklı dillerdeki aynı olay burada birleşmez; bunu embed.py / summarize.birlestir() yapar.
 """
 import math
+from .zaman_konum import kaza_etiketleri
 import re
 from collections import Counter, deque
 from datetime import datetime, timedelta, timezone
@@ -132,7 +133,7 @@ def varliklar(baslik):
 
 
 def _etiketler(baslik):
-    sonuc = set()
+    sonuc = kaza_etiketleri(baslik)
     if re.search(r"\bnobel", baslik, re.I):
         sonuc.update(("nobel", i) for i, desen in enumerate(_NOBEL) if desen.search(baslik))
     else:
