@@ -10,15 +10,21 @@ const DipWatchAg = (() => {
     }
     return set;
   }
+  const semantic = typeof module !== "undefined" ? require("./anlam.js") : window.DipWatchAnlam;
   function related(focus, rows) {
     const tags = fields(focus);
     const matches = [];
     for (const r of rows) {
       if (r.id === focus.id) continue;
       const shared = [...fields(r).keys()].filter(k => tags.has(k)).map(k => tags.get(k));
-      if (shared.length) matches.push({r, shared});
+      const similarity = semantic?.similarity(focus,r) || 0;
+      if (semantic && similarity >= semantic.threshold) shared.unshift("Anlam benzerliği");
+      const notes = (semantic?.noteMatch(focus,r) || []).filter(t => !shared.some(label => key(label).endsWith(" · " + t)));
+      if (notes.length) shared.push("Not veya etiket · " + notes.join(", "));
+      if (shared.length) matches.push({r, shared, similarity});
     }
-    return matches.sort((a,b) => b.shared.length - a.shared.length ||
+    return matches.sort((a,b) => Number(b.similarity >= semantic?.threshold) - Number(a.similarity >= semantic?.threshold) ||
+      b.shared.length - a.shared.length || b.similarity - a.similarity ||
       (b.r.tarih || "").localeCompare(a.r.tarih || ""));
   }
   function connect(data, a, b, neden) {
@@ -102,11 +108,27 @@ const DipWatchAg = (() => {
       root.append(make("small","ODAK OLAY"),make("h3",name(r)),make("p",r.not || "Henüz kişisel not yok."),
         button("Kaydı düzenle",()=>openCard(r.id)));
       const branches = make("div","","ag-dallar");
+      function comparison(item, manual = false) {
+        const details = make("details","");
+        details.append(make("summary","İki olayı karşılaştır"));
+        const pair = make("div","","kiyas");
+        for (const [x,label] of [[r,"Odak olay"],[item,manual ? "Bağlı olay" : "Önerilen olay"]]) {
+          const col = make("section","");
+          col.append(make("small",label + " · " + (x.tarih || "").slice(0,10)),make("h3",name(x)),
+            make("p",x.ozet || "Özet bulunmuyor."),
+            make("p",new Set((x.kaynaklar || []).map(k=>k[0])).size + " yayın kuruluşu"));
+          if (x.not) col.append(make("p","Not · " + x.not));
+          pair.append(col);
+        }
+        details.append(pair);
+        return details;
+      }
       const drawNode = (item,reason,manual) => {
         const node = make("div","",manual ? "dal" : "dal oneri");
         node.append(make("small",(manual ? "Kendi bağlantın" : "Öneri") + " · " + reason),
           button(name(item),()=>jump(item.id)));
         if (item.not) node.append(make("p",item.not));
+        node.append(comparison(item,manual));
         if (manual) node.append(button("Bağı kaldır",()=>{
           if (!confirm("Sadece bu bağlantı ve ilişki notu silinsin mi?")) return;
           if (update(d => { d.baglar = d.baglar.filter(e =>
@@ -131,7 +153,7 @@ const DipWatchAg = (() => {
         for (const {r:item,shared} of latest) {
           const a = make("a",name(item));
           a.href = "olay/" + item.id + ".html";
-          list.append(make("p",item.tarih.slice(0,10) + " · " + shared.join(", ")),a);
+          list.append(make("p",item.tarih.slice(0,10) + " · " + shared.join(", ")),a,comparison(item));
         }
         area.append(list);
       }

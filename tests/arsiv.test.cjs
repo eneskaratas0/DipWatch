@@ -70,3 +70,22 @@ test("Ortak ülke ve aktörler önerilir, olay kendisine bağlanmaz", () => {
   assert.deepEqual(matches.map(x=>x.r.id),["3","2"]);
   assert.deepEqual(matches[0].shared,["Aktör · UAEA","Konu · enerji"]);
 });
+
+const semantic = require("../web/statik/anlam.js");
+test("Çapraz dil, vektör komşusu, kişisel not ve model ayrımı", () => {
+  const row = (id,baslik,v,model="m") => ({id,baslik,anlam:{model,kod:Buffer.from(v).toString("base64")}});
+  const a = row("1","Ceasefire negotiations",[127,0]);
+  const b = row("2","Silahlar sustu",[120,-12]);
+  const c = row("3","Piyasa",[127,0],"başka");
+  const d = {id:"4",not:"Ateşkes müzakereleri"};
+  const rows = new Map([a,b,c].map(r=>[r.id,r]));
+  const found = semantic.search("ateşkes müzakere",[d],rows);
+  assert.deepEqual([...found.keys()].sort(),["1","2","4"]);
+  assert.match(found.get("2").why,/Benzer haber/);
+  assert.equal(semantic.similarity(a,c),0);
+  assert.equal(semantic.similarity(a,row("5","Kısa",[1])),0);
+  assert.equal(semantic.similarity(a,row("6","Zıt",[-127,0])),-1);
+  assert.equal(semantic.search("yaptırım",[],rows).size,0);
+  assert.ok(semantic.noteMatch(a,d).length);
+  assert.equal(ag.related(a,[b])[0].shared[0],"Anlam benzerliği");
+});

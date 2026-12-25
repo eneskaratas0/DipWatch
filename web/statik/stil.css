@@ -393,3 +393,11 @@ body:has(.hibrit, .olay-sayfa) .logo::before { content: "◉"; color: var(--muhu
   .ag-dallar::before { top: -14px; }
   .ag-kok::after { display: none; }
 }
+
+#anlam-ipucu, #akis-sonuc p { font-size: 14px; color: var(--soluk); }
+#akis-sonuc details { padding: 8px 16px; background: var(--yuzey); border-radius: 16px; max-height: 400px; overflow: auto; overflow-wrap: anywhere; }
+#akis-sonuc p { margin: 12px 0 2px; }
+.bilgi details:has(> .kiyas) { max-height: none; overflow: visible; }
+.kiyas { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; }
+.kiyas section { border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px; }
+.kiyas h3 { font-size: 16px; margin: 8px 0; }

@@ -230,7 +230,7 @@ def arsiv_verisi(o):
     """Kişisel arşiv için yalnızca halka açık olay alanlarını kopyala."""
     ulkeler, aktorler = baslik_dosyalari(o["baslik"])
     return dict(id=str(int(o["id"])), baslik=o["baslik"], ozet=o.get("ozet") or "",
-                tarih=o["son_haber"], bolge=bolge_adi(o["bolge"]),
+                anlam=o.get("anlam"), tarih=o["son_haber"], bolge=bolge_adi(o["bolge"]),
                 ulkeler=sorted(set(o.get("ulkeler") or []) | set(ulkeler)), aktorler=aktorler,
                 konular=(o.get("etiketler") or []) + ((o.get("oncelik") or {}).get("konular") or []),
                 kaynaklar=[[k["kaynak"], k["baslik"], guvenli_link(k["link"])] for k in o["kaynaklar"]])
@@ -257,12 +257,16 @@ def arastirma_sayfasi(olaylar):
     </form>
     <p role="status" id="ag-durum"></p>
   </section>
+  <script src="anlam.js"></script>
   <script src="ag.js"></script>
   <div class="araclar">
+    <button id="anlamli" aria-pressed="false">Anlamsal arama</button>
     <input id="tara" type="search" aria-label="Arşivde ara" placeholder="Başlık, not, etiket veya kaynak ara">
     <select id="klasor" aria-label="Klasör"></select>
     <button id="favori" aria-pressed="false">Favorilerim</button>
   </div>
+  <p id="anlam-ipucu" hidden>Kavramlar ve benzer haberler birlikte aranır. Notlar yalnızca bu tarayıcıda taranır. Benzerlik, haberlerin aynı olayı anlattığını kanıtlamaz.</p>
+  <div id="akis-sonuc" hidden></div>
   <details class="ayar"><summary>Favori ülkeler ve konular</summary>
     <p>Virgülle ayır. Favorilerim, kayıtlarında bu ülkelerden veya konulardan biriyle eşleşenleri gösterir.</p>
     <form id="tercih"><label>Ülkeler<input name="ulkeler" placeholder="Türkiye, İran"></label>

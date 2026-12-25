@@ -263,11 +263,19 @@ def test_baslik_sec_merkeze_yakin():
     başlık değil); 'Explainer'/'... - live'/'analysis' kalıp başlıkları seçilmemeli."""
     import numpy as np
 
-    from collector.export import _baslik_sec
+    from collector.export import _baslik_sec, anlam_ozeti
 
     def v(x, y):
         a = np.array([x, y], dtype=np.float32)
         return (a / np.linalg.norm(a)).tobytes()
+
+    import base64
+    vektorler = [{"vektor": v(1, 0)}, {"vektor": v(0, -1)}]
+    sonuc = anlam_ozeti(vektorler, "test")
+    assert sonuc["model"] == "test" and base64.b64decode(sonuc["kod"]) == bytes([127, 129])
+    assert anlam_ozeti([], "test") is None
+    assert anlam_ozeti(vektorler + [{"vektor": b"x"}], "test") is None
+    assert anlam_ozeti([{"vektor": v(float("nan"), 1)}], "test") is None
 
     haberler = [
         {"baslik": "Explainer: what the chemistry Nobel means", "dil": "en", "vektor": v(0.2, 1.0)},

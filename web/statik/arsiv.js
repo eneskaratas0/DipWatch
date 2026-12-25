@@ -17,6 +17,7 @@
     const ids = new Set();
     for (const r of data.kayitlar) {
       if (!validId(r?.id) || ids.has(r.id) || !strings([r.not,r.klasor]) || !strings(r.etiket)) throw Error();
+      if (r.anlam != null && (!strings([r.anlam.model,r.anlam.kod]) || r.anlam.kod.length > 16384)) throw Error();
       ids.add(r.id);
       if (!strings(r.aktorler ?? []) || !strings(r.ulkeler ?? [])) throw Error();
       if (r.baslik === undefined) {
@@ -64,6 +65,9 @@
   function enrich(d) {
     for (const r of d.kayitlar) {
       const original = snapshots.get(r.id);
+      if (original?.anlam && !r.anlam && original.baslik === r.baslik && original.tarih === r.tarih) {
+        r.anlam = original.anlam;
+      }
       if (original && !r.baslik) {
         const {ulkeler, aktorler} = r;
         Object.assign(r, original);
@@ -102,7 +106,10 @@
   }
   try {
     data = read();
-    if (data.kayitlar.some(r => (!r.baslik || !r.aktorler) && snapshots.has(r.id))) {
+    if (data.kayitlar.some(r => {
+      const x = snapshots.get(r.id);
+      return x && (!r.baslik || !r.aktorler || (!r.anlam && x.anlam && x.baslik === r.baslik && x.tarih === r.tarih));
+    })) {
       update(() => {});
     }
   } catch { message("Arşiv okunamadı. Tarayıcı depolama iznini ve kayıt biçimini kontrol et."); }
@@ -146,10 +153,13 @@
     folder.value = current;
     if (folder.selectedIndex < 0) folder.value = "";
   }
+  const semantic = window.DipWatchAnlam;
+  let results = null;
   function card(r) {
     const node = el("sablon").content.firstElementChild.cloneNode(true);
     node.id = "kayit-" + r.id;
     node.querySelector("small").textContent = [r.klasor || "Klasörsüz", r.bolge, r.tarih?.slice(0,10)].filter(Boolean).join(" · ");
+    if (results?.has(r.id)) node.querySelector("small").append(" · " + results.get(r.id).why);
     node.querySelector("h2").textContent = r.baslik || "Eski kayıt #" + r.id;
     node.querySelector("p").textContent = r.baslik ? r.ozet : "Olay güncel akışta bulunamadı. Kayıt numarası korundu.";
     node.querySelector("summary").textContent = "Kaynaklar (" + (r.kaynaklar?.length || 0) + ")";
@@ -189,6 +199,11 @@
   });
   function render() {
     graph?.(data);
+    const query = el("tara").value.trim();
+    const enabled = semantic && el("anlamli").getAttribute("aria-pressed") === "true";
+    el("anlam-ipucu").hidden = !enabled;
+    results = enabled && query ? semantic.search(query,data.kayitlar,snapshots) : null;
+    if (semantic) semantic.feed(el("akis-sonuc"),results,data.kayitlar);
     const words = fold(el("tara").value).split(/\s+/);
     const favorites = [...data.ulkeler,...data.konular].map(fold).filter(Boolean);
     visible = data.kayitlar.filter(r => {
@@ -196,8 +211,10 @@
       const content = fold([r.baslik,r.ozet,r.bolge,...(r.ulkeler || []),...(r.konular || []),...(r.aktorler || []),...r.etiket].join(" "));
       if (fav.getAttribute("aria-pressed") === "true" && !favorites.some(v => content.includes(v))) return false;
       const haystack = content + " " + fold([r.id,r.klasor,r.not,r.tarih,...(r.kaynaklar || []).flat()].join(" "));
+      if (results) return results.has(r.id);
       return words.every(w => haystack.includes(w));
     });
+    if (results) visible.sort((a,b) => results.get(b.id).score - results.get(a.id).score);
     el("adet").textContent = data.kayitlar.length ? visible.length + " / " + data.kayitlar.length + " kayıt" :
       "Arşivin boş. Günlük brifingde veya olay sayfasında Kaydet’e dokun.";
     el("defter").replaceChildren(...visible.map(card));
@@ -209,7 +226,17 @@
       for (const k of ["ulkeler","konular"]) d[k] = split(form.elements[k].value);
     })) { render(); message("Tercihler kaydedildi."); }
   };
-  el("tara").oninput = render;
+  el("anlamli").onclick = () => {
+    const b = el("anlamli");
+    b.setAttribute("aria-pressed",String(b.getAttribute("aria-pressed") !== "true"));
+    render();
+  };
+  let timer;
+  el("tara").oninput = () => {
+    clearTimeout(timer);
+    if (el("anlamli").getAttribute("aria-pressed") === "true") timer = setTimeout(render,180);
+    else render();
+  };
   folder.onchange = render;
   fav.onclick = () => {
     fav.setAttribute("aria-pressed", String(fav.getAttribute("aria-pressed") !== "true"));

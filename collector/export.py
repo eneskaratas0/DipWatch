@@ -1,4 +1,5 @@
 """Olayları 3. adımdaki site için JSON'a ve okunabilir bir Markdown özetine yazar."""
+import base64
 import json
 import re
 from datetime import datetime, timedelta, timezone
@@ -39,7 +40,25 @@ def _baslik_sec(haberler):
     return turkce[-1]["baslik"] if turkce else adaylar[0]["baslik"]
 
 
-def olaylari_getir(con, saat: int):
+def anlam_ozeti(haberler, model):
+    """Olay merkezini işaretli 8 bit ile sakla. Ham haber vektörleri dışarı çıkmaz."""
+    if not model or np is None:
+        return None
+    ham = [h["vektor"] for h in haberler if h.get("vektor")]
+    if not ham or len({len(v) for v in ham}) != 1 or len(ham[0]) % 4:
+        return None
+    matris = np.stack([np.frombuffer(v, dtype=np.float32) for v in ham])
+    if not np.isfinite(matris).all():
+        return None
+    merkez = matris.mean(axis=0, dtype=np.float64)
+    tepe = np.abs(merkez).max()
+    if tepe < 1e-9:
+        return None
+    kod = np.rint(merkez / tepe * 127).astype(np.int8)
+    return {"model": model, "kod": base64.b64encode(kod.tobytes()).decode("ascii")}
+
+
+def olaylari_getir(con, saat: int, model=None):
     simdi = datetime.now(timezone.utc)
     sinir = (simdi - timedelta(hours=saat)).isoformat()
     sonuc = []
@@ -50,8 +69,10 @@ def olaylari_getir(con, saat: int):
             """SELECT kaynak, bolge, dil, baslik, ozet, link, yayin, eklenme, icerik_turu, vektor
                FROM haber WHERE olay_id=? ORDER BY yayin, id""", (o["id"],))]
         durum = dogrulama.degerlendir(haberler)
+        anlam = anlam_ozeti(haberler, model)
         sonuc.append({
             "id": o["id"],
+            **({"anlam": anlam} if anlam else {}),
             "baslik": o["tr_baslik"] or _baslik_sec(haberler),
             "ozet": o["tr_ozet"],
             "turkce_ozet_var": bool(o["tr_ozet"]),
@@ -75,7 +96,7 @@ def olaylari_getir(con, saat: int):
 
 
 def yaz(con, ayar):
-    olaylar = olaylari_getir(con, ayar.export_saat)
+    olaylar = olaylari_getir(con, ayar.export_saat, getattr(ayar, "gomme_modeli", None))
     hafiza.bagla(con, olaylar)
     ayar.cikti_klasoru.mkdir(parents=True, exist_ok=True)
     simdi = datetime.now(timezone.utc).isoformat(timespec="seconds")
