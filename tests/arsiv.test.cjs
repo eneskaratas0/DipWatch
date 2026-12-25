@@ -13,7 +13,7 @@ function page(storage, catalog) {
     querySelector: sel => get(sel), remove(){}, add(){}, append(){}, replaceChildren(){},
     getAttribute(){return "false";}, textContent:id === "katalog" ? JSON.stringify(catalog) : ""
   };
-  get("form").elements = {klasor:{},etiket:{},not:{}};
+  get("form").elements = {klasor:{},etiket:{},not:{},ulke:{},aktor:{}};
   const context = {
     window:{addEventListener(){}}, Event, Option:class {},
     document:{getElementById:get,querySelectorAll:()=>[],dispatchEvent(){},createElement:get},
@@ -47,4 +47,26 @@ test("Yedek mevcut notu ezmez, geçersiz veri arşivi değiştirmez", async () =
   assert.equal(JSON.parse(before).kayitlar[0].not,"ilk");
   assert.match(await restore({...backup,kayitlar:[null]}),/Geçersiz/);
   assert.equal(db.get(key),before);
+});
+
+const ag = require("../web/statik/ag.js");
+test("Bağlantı çift yönlüdür, tekrarlanamaz ve yedekten geri gelir", async () => {
+  const db = new Map();
+  const restore = page(db,[]);
+  const d = {surum:2,ulkeler:[],konular:[],baglar:[],
+    kayitlar:["1","2"].map(id => ({id,not:"not",etiket:[],klasor:""}))};
+  assert.equal(ag.connect(d,"1","1",""), false);
+  assert.equal(ag.connect(d,"1","2","önceki karar"), true);
+  assert.equal(ag.connect(d,"2","1",""), false);
+  await restore(d);
+  await restore(d);
+  assert.deepEqual(JSON.parse(db.get(key)).baglar,d.baglar);
+  assert.match(await restore({...d,kayitlar:d.kayitlar.slice(0,1)}),/Geçersiz/);
+  assert.equal(JSON.parse(db.get(key)).kayitlar.length,2);
+});
+test("Ortak ülke ve aktörler önerilir, olay kendisine bağlanmaz", () => {
+  const r = {id:"1",ulkeler:["İran"],aktorler:["UAEA"],etiket:["enerji"]};
+  const matches = ag.related(r,[r,{id:"2",ulkeler:["iran"]},{id:"3",aktorler:["uaea"],konular:["Enerji"]},{id:"4"}]);
+  assert.deepEqual(matches.map(x=>x.r.id),["3","2"]);
+  assert.deepEqual(matches[0].shared,["Aktör · UAEA","Konu · enerji"]);
 });

@@ -9,6 +9,7 @@
 Linkler göreli olduğu için site hem dosyadan (file://) hem bir alt klasörden (GitHub Pages) açılır.
 """
 import base64
+from functools import lru_cache
 import json
 import logging
 import shutil
@@ -217,11 +218,20 @@ def _kaynak_ozeti_satiri(o):
     return f'<p class="kaynak-ozeti">{" · ".join(e(p) for p in parcalar)}</p>'
 
 
+@lru_cache(maxsize=4096)
+def baslik_dosyalari(baslik):
+    from collector.cluster import varliklar
+    adlar = varliklar(baslik)
+    return (sorted(ad for tur, ad in adlar if tur == "ülke"),
+            sorted(ad for tur, ad in adlar if tur in {"kurum", "kişi"}))
+
+
 def arsiv_verisi(o):
     """Kişisel arşiv için yalnızca halka açık olay alanlarını kopyala."""
+    ulkeler, aktorler = baslik_dosyalari(o["baslik"])
     return dict(id=str(int(o["id"])), baslik=o["baslik"], ozet=o.get("ozet") or "",
                 tarih=o["son_haber"], bolge=bolge_adi(o["bolge"]),
-                ulkeler=o.get("ulkeler") or [],
+                ulkeler=sorted(set(o.get("ulkeler") or []) | set(ulkeler)), aktorler=aktorler,
                 konular=(o.get("etiketler") or []) + ((o.get("oncelik") or {}).get("konular") or []),
                 kaynaklar=[[k["kaynak"], k["baslik"], guvenli_link(k["link"])] for k in o["kaynaklar"]])
 
@@ -232,6 +242,22 @@ def arastirma_sayfasi(olaylar):
   <div class="sayfa-bas"><h1>Araştırma merkezi</h1>
   <p class="alt">Kayıtlar bu tarayıcıda ve bu site adresinde saklanır. Tarayıcı verilerini silmeden önce yedek al.</p></div>
   <noscript>Arşivi kullanmak için JavaScript gerekli.</noscript>
+  <section class="kart bilgi" id="bilgi" aria-label="Bilgi ağı">
+    <h2>Bilgi ağı</h2>
+    <p>Bir olay seç veya ülke ve aktör dosyalarında kayıtlarını tarih sırasıyla incele.</p>
+    <div class="ag-sec">
+      <label>Ülke ve aktör dosyaları<select id="kisi"></select></label>
+      <label>Odak olay<select id="odak"></select></label>
+    </div>
+    <div id="ag-icerik"></div>
+    <form id="bag-form" hidden>
+      <label>Bağlanacak kayıt<select id="hedef" required></select></label>
+      <label>İlişki notu<input name="neden" maxlength="240" placeholder="Örneğin, önceki müzakere"></label>
+      <button>Bağlantı kur</button>
+    </form>
+    <p role="status" id="ag-durum"></p>
+  </section>
+  <script src="ag.js"></script>
   <div class="araclar">
     <input id="tara" type="search" aria-label="Arşivde ara" placeholder="Başlık, not, etiket veya kaynak ara">
     <select id="klasor" aria-label="Klasör"></select>
@@ -255,6 +281,8 @@ def arastirma_sayfasi(olaylar):
     <small></small><h2></h2><p></p><details><summary>Kaynaklar</summary><ul></ul></details>
     <form><label>Klasör<input name="klasor" list="klasorler" maxlength="100" placeholder="Klasörsüz"></label>
     <label>Etiketler<input name="etiket" placeholder="Virgülle ayır"></label>
+    <label>Ülkeler<input name="ulke" placeholder="Virgülle ayır"></label>
+    <label>Aktörler<input name="aktor" placeholder="Kişi veya kurum"></label>
     <label class="genis">Kişisel not<textarea name="not" rows="3"></textarea></label>
     <button>Değişiklikleri kaydet</button><button type="button">Arşivden çıkar</button></form>
   </article></template>

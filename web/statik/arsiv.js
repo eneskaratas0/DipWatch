@@ -12,17 +12,27 @@
   function validate(data) {
     if (data?.surum !== 2 || !Array.isArray(data.kayitlar) ||
         !strings(data.ulkeler) || !strings(data.konular)) throw Error();
+    data.baglar ??= [];
+    if (!Array.isArray(data.baglar)) throw Error();
     const ids = new Set();
     for (const r of data.kayitlar) {
       if (!validId(r?.id) || ids.has(r.id) || !strings([r.not,r.klasor]) || !strings(r.etiket)) throw Error();
       ids.add(r.id);
+      if (!strings(r.aktorler ?? []) || !strings(r.ulkeler ?? [])) throw Error();
       if (r.baslik === undefined) {
-        if (["kaynaklar","ulkeler","konular","ozet","tarih","bolge"].some(k => k in r)) throw Error();
+        if (["kaynaklar","konular","ozet","tarih","bolge"].some(k => k in r)) throw Error();
         continue;
       }
       if (!strings([r.baslik,r.ozet,r.tarih,r.bolge]) || !strings(r.ulkeler) ||
           !strings(r.konular) || !Array.isArray(r.kaynaklar) ||
           !r.kaynaklar.every(a => strings(a) && a.length === 3)) throw Error();
+    }
+    const pairs = new Set();
+    for (const edge of data.baglar) {
+      const {a,b,neden} = edge;
+      const pair = [a,b].sort().join("-");
+      if (!ids.has(a) || !ids.has(b) || a === b || typeof neden !== "string" || pairs.has(pair)) throw Error();
+      pairs.add(pair);
     }
     return data;
   }
@@ -33,7 +43,7 @@
     const old = JSON.parse(localStorage.getItem(legacy) || "[]");
     if (!Array.isArray(old) || !old.every(id => validId(String(id)))) throw Error();
     data.kayitlar = [...new Set(old.map(String))].map(blank);
-    return data;
+    return validate(data);
   }
   function message(s) {
     if (el("bildirim")) el("bildirim").textContent = s;
@@ -51,6 +61,20 @@
     for (const r of JSON.parse(el("katalog").textContent)) snapshots.set(r.id, r);
     el("katalog").remove();
   }
+  function enrich(d) {
+    for (const r of d.kayitlar) {
+      const original = snapshots.get(r.id);
+      if (original && !r.baslik) {
+        const {ulkeler, aktorler} = r;
+        Object.assign(r, original);
+        if (ulkeler) r.ulkeler = ulkeler;
+        if (aktorler) r.aktorler = aktorler;
+      } else if (original && original.baslik === r.baslik && r.aktorler === undefined) {
+        r.aktorler = original.aktorler ?? [];
+        r.ulkeler = [...new Set([...(r.ulkeler || []),...original.ulkeler])];
+      }
+    }
+  }
   const find = id => data.kayitlar.find(r => r.id === id);
   window.arsivde = id => !!find(id);
   function sync() {
@@ -65,6 +89,7 @@
   function update(fn) {
     try {
       const next = read();
+      enrich(next);
       fn(next);
       localStorage.setItem(key, JSON.stringify(validate(next)));
       data = next;
@@ -77,16 +102,14 @@
   }
   try {
     data = read();
-    if (data.kayitlar.some(r => !r.baslik && snapshots.has(r.id))) {
-      update(d => {
-        for (const r of d.kayitlar) if (!r.baslik) Object.assign(r, snapshots.get(r.id));
-      });
+    if (data.kayitlar.some(r => (!r.baslik || !r.aktorler) && snapshots.has(r.id))) {
+      update(() => {});
     }
   } catch { message("Arşiv okunamadı. Tarayıcı depolama iznini ve kayıt biçimini kontrol et."); }
   sync();
   function remove(id) {
-    return confirm("Bu olayı ve kişisel notlarını arşivden çıkarmak istiyor musun?") &&
-      update(d => { d.kayitlar = d.kayitlar.filter(r => r.id !== id); });
+    return confirm("Bu olayı ve kişisel notlarıyla bağlantılarını arşivden çıkarmak istiyor musun?") &&
+      update(d => { d.kayitlar = d.kayitlar.filter(r => r.id !== id); d.baglar = d.baglar.filter(e => e.a !== id && e.b !== id); });
   }
   for (const b of buttons) b.addEventListener("click", () => {
     const id = b.dataset.id;
@@ -125,6 +148,7 @@
   }
   function card(r) {
     const node = el("sablon").content.firstElementChild.cloneNode(true);
+    node.id = "kayit-" + r.id;
     node.querySelector("small").textContent = [r.klasor || "Klasörsüz", r.bolge, r.tarih?.slice(0,10)].filter(Boolean).join(" · ");
     node.querySelector("h2").textContent = r.baslik || "Eski kayıt #" + r.id;
     node.querySelector("p").textContent = r.baslik ? r.ozet : "Olay güncel akışta bulunamadı. Kayıt numarası korundu.";
@@ -140,15 +164,15 @@
       node.querySelector("ul").append(item);
     }
     const edit = node.querySelector("form");
-    const fields = ["klasor","etiket","not"];
-    const values = drafts.get(r.id) || [r.klasor, r.etiket.join(", "), r.not];
+    const fields = ["klasor","etiket","not","ulke","aktor"];
+    const values = drafts.get(r.id) || [r.klasor, r.etiket.join(", "), r.not, (r.ulkeler || []).join(", "), (r.aktorler || []).join(", ")];
     fields.forEach((k,i) => { edit.elements[k].value = values[i]; });
     edit.oninput = () => drafts.set(r.id, fields.map(k => edit.elements[k].value));
     edit.onsubmit = ev => {
       ev.preventDefault();
-      const [klasor, etiket, not] = fields.map(k => edit.elements[k].value);
+      const [klasor, etiket, not, ulke, aktor] = fields.map(k => edit.elements[k].value);
       if (update(d => Object.assign(d.kayitlar.find(x => x.id === r.id),
-          {klasor:klasor.trim(), etiket:split(etiket), not}))) {
+          {klasor:klasor.trim(), etiket:split(etiket), not, ulkeler:split(ulke), aktorler:split(aktor)}))) {
         drafts.delete(r.id); folders(); render(); message("Değişiklikler kaydedildi.");
       }
     };
@@ -157,12 +181,19 @@
     };
     return node;
   }
+  const graph = window.bilgiAgi?.(snapshots, update, render, id => {
+    el("tara").value = folder.value = "";
+    fav.setAttribute("aria-pressed","false");
+    render();
+    document.getElementById("kayit-" + id)?.scrollIntoView({block:"start"});
+  });
   function render() {
+    graph?.(data);
     const words = fold(el("tara").value).split(/\s+/);
     const favorites = [...data.ulkeler,...data.konular].map(fold).filter(Boolean);
     visible = data.kayitlar.filter(r => {
       if (folder.value && folder.value !== (r.klasor ? "+" + r.klasor : "-")) return false;
-      const content = fold([r.baslik,r.ozet,r.bolge,...(r.ulkeler || []),...(r.konular || []),...r.etiket].join(" "));
+      const content = fold([r.baslik,r.ozet,r.bolge,...(r.ulkeler || []),...(r.konular || []),...(r.aktorler || []),...r.etiket].join(" "));
       if (fav.getAttribute("aria-pressed") === "true" && !favorites.some(v => content.includes(v))) return false;
       const haystack = content + " " + fold([r.id,r.klasor,r.not,r.tarih,...(r.kaynaklar || []).flat()].join(" "));
       return words.every(w => haystack.includes(w));
@@ -210,6 +241,11 @@
       for (const r of backup.kayitlar) {
         if (!ids.has(r.id)) { d.kayitlar.push(r); added++; }
       }
+      const pairs = new Set(d.baglar.map(e => [e.a,e.b].sort().join("-")));
+      for (const edge of backup.baglar) {
+        if (!pairs.has([edge.a,edge.b].sort().join("-"))) d.baglar.push(edge);
+      }
+      enrich(d);
       for (const k of ["ulkeler","konular"]) d[k] = [...new Set([...d[k],...backup[k]])];
     })) {
       settings(); folders(); render();
