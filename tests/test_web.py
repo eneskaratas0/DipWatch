@@ -37,6 +37,11 @@ def calistir():
     # olay 1 (2 kaynaklı) ana sayfada; olay 2 (tek kaynaklı) performans için arşive taşınır
     assert 'href="olay/1.html"' in index and "7 Ekim 2026, Çarşamba" in index
     assert 'href="olay/2.html"' not in index and "5 Ekim 2026, Pazartesi" not in index
+    merkez = (cikti / "arastirma.html").read_text(encoding="utf-8")
+    assert 'href="arastirma.html"' in index and 'data-veri="' in index
+    assert 'id="katalog"' in merkez and "ornek.test/bbc/1" in merkez
+    assert "javascript:" not in merkez and "<script>alert" not in merkez
+    assert (cikti / "arsiv.js").is_file() and 'src="arsiv.js"' in merkez
     assert "Günlük brifing" in index and 'id="dosya"' in index
     assert 'data-tr="bilinmiyor"' in index and 'data-puan="3"' in index
     assert 'data-filtre="kayit"' in index and 'class="kaydet"' in index
@@ -64,6 +69,7 @@ def calistir():
     assert "7 Ekim 00:30" in olay, "İstanbul saatine çevrilmemiş"  # 21:30 UTC = 00:30 TSİ
     assert 'href="../stil.css"' in olay
 
+    assert 'href="../arastirma.html"' in olay and 'data-veri="' in olay
     assert "Grup bilgisi yok" in olay and "Öncelik hesabı bu kayıtta bulunmuyor" in olay
     assert 'href="#gecmis"' not in olay
     detay = olay_sayfasi(dict(

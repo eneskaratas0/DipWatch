@@ -36,12 +36,7 @@
 
     const panel = document.getElementById("dosya");
     const secimler = document.querySelector(".secimler");
-    const anahtar = "dipwatch:kayitlar:1";
-    let kayit = new Set();
     let filtre = "hepsi";
-    try {
-      kayit = new Set(JSON.parse(localStorage.getItem(anahtar) || "[]"));
-    } catch { /* Depolama kapalıysa bu sayfada çalışır. */ }
 
     const dar = window.matchMedia("(max-width: 820px)");
     const duzen = panel.parentElement;
@@ -70,26 +65,7 @@
       document.getElementById("dosya-kaynak").href = a.getAttribute("href") + "#yayinlar";
     }
 
-    function isaret(btn, id) {
-      const varMi = kayit.has(id);
-      btn.textContent = varMi ? "Kayıtlı" : "Kaydet";
-      btn.setAttribute("aria-pressed", String(varMi));
-      btn.hidden = false;
-    }
-    document.querySelectorAll(".kaydet").forEach(btn => {
-      const li = btn.closest(".olay");
-      const id = li.dataset.id;
-      isaret(btn, id);
-      btn.addEventListener("click", () => {
-        if (kayit.has(id)) kayit.delete(id);
-        else kayit.add(id);
-        try { localStorage.setItem(anahtar, JSON.stringify([...kayit])); }
-        catch { btn.title = "Kayıt yalnızca bu sayfada geçerli"; }
-        isaret(btn, id);
-        uygula();
-        if (li.hidden) secimler.querySelector("[aria-pressed=true]").focus();
-      });
-    });
+    document.addEventListener("arsiv-degisti", uygula);
     secimler.hidden = false;
     secimler.querySelectorAll("button").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -108,7 +84,7 @@
           var uyar = !q || li.dataset.ara.indexOf(q) !== -1;
           if (filtre === "tr") uyar = uyar && li.dataset.tr === "var";
           if (filtre === "puan") uyar = uyar && Number(li.dataset.puan) >= 4;
-          if (filtre === "kayit") uyar = uyar && kayit.has(li.dataset.id);
+          if (filtre === "kayit") uyar = uyar && window.arsivde(li.dataset.id);
           if (uyar && !ilk) ilk = li;
           li.classList.toggle("vitrin", li === ilk);
           li.hidden = !uyar;

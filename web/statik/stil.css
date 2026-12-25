@@ -335,3 +335,30 @@ body:has(.hibrit, .olay-sayfa) .logo::before { content: "◉"; color: var(--muhu
   .kart .cizelge > li[data-dil] > time { padding-top: 0; }
   .kart .cizelge > li[data-dil]::before { top: 14px; }
 }
+
+.kutuphane { margin-left: auto; padding: 10px 0; font-size: 15px; font-weight: 600; }
+.dosya-bas .kaydet, .merkez button { cursor: pointer; font: 600 14px var(--sans); border: 0;
+  padding: 10px 16px; border-radius: 24px; min-height: 44px; background: var(--muhur); color: var(--yuzey); }
+.dosya-bas .kaydet { margin-bottom: 12px; }
+.merkez { max-width: 900px; margin: auto; }
+.merkez .araclar { margin: 16px 0; gap: 10px; }
+.merkez :is(input,textarea,select) { padding: 10px 12px; border-radius: 12px; min-height: 44px;
+  border: 1px solid var(--cizgi); background: var(--yuzey); color: var(--murekkep); font: 16px var(--sans);
+  max-width: 100%; min-width: 0; }
+.merkez input[type=search] { flex: 1 1 240px; }
+.merkez button:hover { background: var(--murekkep); color: var(--yuzey); }
+.merkez button:disabled { opacity: .6; cursor: default; }
+.merkez :is([aria-pressed=false],button[type=button]) { color: var(--muhur); background: var(--yuzey); border: 1px solid var(--cizgi); }
+.merkez :is([aria-pressed=false],button[type=button]):hover { color: var(--yuzey); }
+.merkez form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 10px; }
+.merkez .genis { grid-column: 1/-1; }
+.merkez label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.merkez .ayar { border-bottom: 1px solid var(--cizgi); padding-bottom: 8px; }
+.merkez .kart { margin-bottom: 16px; overflow-wrap: anywhere; }
+.merkez .kart h2 { margin: 8px 0; }
+.merkez small, #adet { color: var(--soluk); }
+.merkez textarea { resize: vertical; }
+@media (max-width: 580px) {
+  .merkez form { grid-template-columns: minmax(0,1fr); }
+  .merkez .araclar select { flex: 1; }
+}

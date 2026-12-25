@@ -5,7 +5,7 @@
   bolge/<bolge>.html    bir bölgenin olayları, güne göre gruplu
   olay/<id>.html        olay sayfası: özet/başlık, zaman çizelgesi, tüm kaynak linkleri
   teknoloji.html        teknoloji ve siber güvenlik haberleri (events.json'un yanındaki teknoloji.json'dan)
-  stil.css, filtre.js
+  arastirma.html, stil.css, filtre.js, arsiv.js
 Linkler göreli olduğu için site hem dosyadan (file://) hem bir alt klasörden (GitHub Pages) açılır.
 """
 import base64
@@ -151,6 +151,7 @@ def sayfa(baslik, govde, kok="", aciklama="DipWatch: uluslararası siyaset olay 
   <div class="masa-ic">
     <a class="logo" href="{kok}index.html">DipWatch</a>
     <span class="masa-alt">Uluslararası olay masası</span>
+    <a class="kutuphane" href="{kok}arastirma.html">Araştırma merkezi</a>
   </div>
   <nav class="bolgeler" aria-label="Bölgeler">{menu}</nav>
 </header>
@@ -162,6 +163,7 @@ def sayfa(baslik, govde, kok="", aciklama="DipWatch: uluslararası siyaset olay 
 <a class="basa-don" href="#" aria-label="Sayfanın başına dön" title="Başa dön">
   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </a>
+<script src="{kok}arsiv.js"></script>
 <script src="{kok}filtre.js"></script>
 </body>
 </html>
@@ -215,6 +217,52 @@ def _kaynak_ozeti_satiri(o):
     return f'<p class="kaynak-ozeti">{" · ".join(e(p) for p in parcalar)}</p>'
 
 
+def arsiv_verisi(o):
+    """Kişisel arşiv için yalnızca halka açık olay alanlarını kopyala."""
+    return dict(id=str(int(o["id"])), baslik=o["baslik"], ozet=o.get("ozet") or "",
+                tarih=o["son_haber"], bolge=bolge_adi(o["bolge"]),
+                ulkeler=o.get("ulkeler") or [],
+                konular=(o.get("etiketler") or []) + ((o.get("oncelik") or {}).get("konular") or []),
+                kaynaklar=[[k["kaynak"], k["baslik"], guvenli_link(k["link"])] for k in o["kaynaklar"]])
+
+
+def arastirma_sayfasi(olaylar):
+    katalog = json.dumps([arsiv_verisi(o) for o in olaylar], ensure_ascii=False)
+    govde = f"""<div class="hibrit merkez">
+  <div class="sayfa-bas"><h1>Araştırma merkezi</h1>
+  <p class="alt">Kayıtlar bu tarayıcıda ve bu site adresinde saklanır. Tarayıcı verilerini silmeden önce yedek al.</p></div>
+  <noscript>Arşivi kullanmak için JavaScript gerekli.</noscript>
+  <div class="araclar">
+    <input id="tara" type="search" aria-label="Arşivde ara" placeholder="Başlık, not, etiket veya kaynak ara">
+    <select id="klasor" aria-label="Klasör"></select>
+    <button id="favori" aria-pressed="false">Favorilerim</button>
+  </div>
+  <details class="ayar"><summary>Favori ülkeler ve konular</summary>
+    <p>Virgülle ayır. Favorilerim, kayıtlarında bu ülkelerden veya konulardan biriyle eşleşenleri gösterir.</p>
+    <form id="tercih"><label>Ülkeler<input name="ulkeler" placeholder="Türkiye, İran"></label>
+    <label>Konular<input name="konular" placeholder="Enerji, diplomasi"></label>
+    <button>Tercihleri kaydet</button></form>
+  </details>
+  <details class="ayar"><summary>Dışa aktar ve yedekle</summary>
+    <p>Yedek tüm kayıtları ve tercihleri içerir. Geri yüklemede mevcut kayıtlar korunur.
+    Kişisel notların bu dosyalara dahil edilir.</p>
+    <button id="notlar">Görünen notları indir (.txt)</button><button id="yedek">JSON yedeği indir</button>
+    <label>Yedekten birleştir<input id="geri" type="file" accept=".json,application/json"></label>
+  </details>
+  <p id="bildirim" role="status"></p><p id="adet"></p><div id="defter"></div>
+  <datalist id="klasorler"></datalist>
+  <template id="sablon"><article class="kart">
+    <small></small><h2></h2><p></p><details><summary>Kaynaklar</summary><ul></ul></details>
+    <form><label>Klasör<input name="klasor" list="klasorler" maxlength="100" placeholder="Klasörsüz"></label>
+    <label>Etiketler<input name="etiket" placeholder="Virgülle ayır"></label>
+    <label class="genis">Kişisel not<textarea name="not" rows="3"></textarea></label>
+    <button>Değişiklikleri kaydet</button><button type="button">Arşivden çıkar</button></form>
+  </article></template>
+  <div hidden id="katalog">{escape(katalog)}</div>
+</div>"""
+    return sayfa("Araştırma merkezi | DipWatch", govde)
+
+
 def olay_satiri(o, kok, olusturulma, manset=False):
     e = escape
     son = zaman(o["son_haber"])
@@ -249,7 +297,7 @@ def olay_satiri(o, kok, olusturulma, manset=False):
             f'<div class="yayilim" title="{sayi} farklı yayın kuruluşu">'
             f'<span class="sayi">{sayi}</span><span class="birim">kaynak</span>'
             f'<span class="yayilim-cubuk" style="--g:{yayilim_genislik}%" aria-hidden="true"></span>'
-            f'<button hidden class="kaydet" aria-pressed="false">Kaydet</button></div></li>')
+            f'<button hidden class="kaydet" data-veri="{e(json.dumps(arsiv_verisi(o), ensure_ascii=False))}" aria-pressed="false">Kaydet</button></div></li>')
 
 
 def arama_metni(o):
@@ -598,6 +646,7 @@ def olay_sayfasi(o, kok="../"):
     <div><dt>İlk haber</dt><dd>{tarih_saat(ilk)}</dd></div>
     <div><dt>Son haber</dt><dd>{tarih_saat(son)}</dd></div>{onem}
   </dl>
+  <button hidden class="kaydet" data-veri="{e(json.dumps(arsiv_verisi(o), ensure_ascii=False))}" aria-pressed="false">Kaydet</button>
   <nav class="kestirme" aria-label="Dosya bölümleri">
     <a href="#analiz">Analiz</a><a href="#zaman">Zaman çizelgesi</a>
     <a href="#yayinlar">Kaynaklar</a>{gecmis_link}
@@ -641,6 +690,7 @@ def olustur(girdi: Path, cikti: Path) -> int:
     for dosya in STATIK.iterdir():
         shutil.copy(dosya, cikti / dosya.name)
 
+    (cikti / "arastirma.html").write_text(arastirma_sayfasi(olaylar), encoding="utf-8")
     (cikti / "index.html").write_text(
         liste_sayfasi("Günlük brifing", olaylar, "", olusturulma, secili="", serit=True), encoding="utf-8")
     # Tek kaynaklı olaylar (çoğunluk) performans için ana listeden çıkarılır, ayrı bir arşiv
