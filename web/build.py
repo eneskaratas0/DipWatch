@@ -250,6 +250,7 @@ def arastirma_sayfasi(olaylar, tarih="", ek=()):
   <div class="sayfa-bas"><h1>Araştırma merkezi</h1>
   <p class="alt">Kayıtlar bu tarayıcıda ve bu site adresinde saklanır. Tarayıcı verilerini silmeden önce yedek al.</p></div>
   <noscript>Arşivi kullanmak için JavaScript gerekli.</noscript>
+  {akis_uyarisi(olaylar, tarih)}
   <section class="kart brifing" id="brifing" data-tarih="{escape(tarih or '')}">
     <div class="brif-ust"><h2>Stratejik brifing</h2>
       <div role="group" aria-label="Rapor dönemi"><button id="gunluk" aria-pressed="true">Günlük</button>
@@ -405,6 +406,13 @@ def bolge_seridi(olaylar, kok):
             f'<div class="serit-cubuk">{parcalar}</div></section>')
 
 
+def akis_uyarisi(olaylar, olusturulma):
+    uretim = zaman(olusturulma)
+    son = max((t for o in olaylar if (t := zaman(o.get("son_haber"))) and uretim and t <= uretim), default=None)
+    return (f'<p id="akis-uyari" role="status" hidden data-uretim="{escape(olusturulma or "")}" '
+            f'data-son="{son.isoformat() if son else ""}"></p>')
+
+
 def liste_sayfasi(baslik, olaylar_tum, kok, olusturulma, secili, serit=False, arsiv=False):
     """arsiv=False: yalnızca birden fazla kaynaklı olaylar (ana/bölge sayfaları).
     arsiv=True: yalnızca tek kaynaklı olaylar (performans için ana listeden çıkarılan arşiv sayfası).
@@ -453,6 +461,7 @@ def liste_sayfasi(baslik, olaylar_tum, kok, olusturulma, secili, serit=False, ar
     govde = f"""<div class="hibrit">
 <div class="sayfa-bas{bolge_sinifi}">
   <h1>{e(baslik)}</h1>
+  {akis_uyarisi(olaylar_tum, olusturulma) if serit else ""}
   <p class="alt">{kapsam} · {len(olaylar)} olay · {tarih_saat(zaman(olusturulma))} (İstanbul)</p>
 </div>
 <div class="araclar">

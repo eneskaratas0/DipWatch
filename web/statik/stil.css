@@ -415,3 +415,5 @@ body:has(.hibrit, .olay-sayfa) .logo::before { content: "◉"; color: var(--muhu
 .gun-cubuk { display: grid; grid-template-columns: repeat(auto-fit,minmax(100px,1fr)); gap: 8px; }
 .gun-cubuk meter { width: 100%; }
 .gun-cubuk span { display: block; font-size: 13px; }
+
+#akis-uyari { padding: 12px 16px; background: var(--yuzey); border-inline-start: 4px solid var(--b-orta_dogu); font-size: 15px; }

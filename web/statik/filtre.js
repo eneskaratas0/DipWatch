@@ -1,6 +1,24 @@
 // Liste sayfalarında arama + "/" kısayolu + göreli zaman + olay sayfasında dil filtresi + başa dön düğmesi.
 // JS kapalıysa: arama kutusu/dil filtresi görünmez ama sayfa eksiksiz kalır, saatler kesin kalır.
 (function () {
+  const uyari = document.getElementById("akis-uyari");
+  if (uyari) {
+    const uretim = Date.parse(uyari.dataset.uretim);
+    const son = Date.parse(uyari.dataset.son);
+    function kontrol() {
+      const simdi = Date.now();
+      const gecikme = 90 * 60 * 1000;
+      let mesaj = "";
+      if (!Number.isFinite(uretim) || !Number.isFinite(son)) mesaj = "Haber güncelliği doğrulanamadı.";
+      else if (uretim > simdi + 300000) mesaj = "Yayın zamanı cihaz saatinin ilerisinde.";
+      else if (simdi - uretim > gecikme) mesaj = "Bu sayfa 90 dakikadan eski. Yeni yayın için sayfayı yenile.";
+      else if (simdi - son > gecikme) mesaj = "Son geçerli haber 90 dakikadan eski.";
+      uyari.textContent = mesaj;
+      uyari.hidden = !mesaj;
+    }
+    kontrol();
+    setInterval(kontrol, 60000);
+  }
   "use strict";
 
   // Göreli zaman: <time class="zaman" datetime="ISO">son haber <span class="zaman-deger">14:32</span></time>

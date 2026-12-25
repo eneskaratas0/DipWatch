@@ -114,6 +114,9 @@ def _birlesim_ve_ozet(con, ayar, client, acilan):
 def tur(ayar: Ayarlar, client=None, gom=None, bot=None):
     """client / gom / bot: None ise ayarlardan oluşturulur, False ise ilgili adım atlanır."""
     with _db_kilidi(ayar), contextlib.closing(db.baglan(ayar.veritabani)) as con:
+        onceki_haber = None
+        if os.environ.get("GITHUB_STEP_SUMMARY") and bot is not False:
+            onceki_haber = con.execute("SELECT MAX(eklenme) FROM haber").fetchone()[0]
         kaynaklar = kaynaklari_yukle(ayar.kaynak_dosyasi)
         sonuclar = fetch.hepsini_cek(kaynaklar, ayar.paralel, ayar.zaman_asimi)
 
@@ -161,13 +164,24 @@ def tur(ayar: Ayarlar, client=None, gom=None, bot=None):
         n_olay = export.yaz(con, ayar)
 
         # 5) Telegram: seçilen bölge / anahtar kelimelerde yeni veya büyüyen olaylar (.env'de anahtar yoksa atlanır)
+        durum = {"telegram": "atlandı"}
         bildirilen = 0
         if bot is not False:
             try:
-                bildirilen = telegram.bildir(con, ayar, bot)
+                bildirilen = telegram.bildir(con, ayar, bot, durum=durum)
             except Exception as exc:
+                durum["telegram"] = "gönderim hatası"
                 log.error("Telegram bildirimi başarısız; bir sonraki turda yeniden denenecek (%s)", type(exc).__name__)
         hatali = sum(1 for _, _, h in sonuclar if h)
+        if os.environ.get("GITHUB_STEP_SUMMARY") and bot is not False:
+            from web.yayin import ozet, gecikme
+            uyarilar = gecikme(onceki_haber, datetime.now(timezone.utc))
+            if hatali == len(sonuclar):
+                uyarilar.append("Hiçbir haber kaynağına ulaşılamadı.")
+            if durum["telegram"] != "etkin":
+                uyarilar.append("Telegram • " + durum["telegram"])
+            ozet(f"Kaynaklar {len(sonuclar)-hatali}/{len(sonuclar)} · {len(yeni)} yeni haber · "
+                 f"Telegram {durum['telegram']} · {bildirilen} başarılı gönderim", uyarilar)
         log.info("feed: %d/%d çalıştı · yeni haber: %d · yeni olay: %d · gömme ile birleşen: %d · LLM ile birleşen: %d"
                  " · özetlenen: %d · çevirisi yazılan: %d · dışa aktarılan olay: %d · Telegram mesajı: %d",
                  len(sonuclar) - hatali, len(sonuclar), len(yeni), len(acilan), gomme_birlesen, birlesen, ozetlenen,

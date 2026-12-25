@@ -39,6 +39,24 @@ def calistir():
     assert 'href="olay/2.html"' not in index and "5 Ekim 2026, Pazartesi" not in index
     merkez = (cikti / "arastirma.html").read_text(encoding="utf-8")
     assert 'href="arastirma.html"' in index and 'data-veri="' in index
+    from datetime import datetime, timezone, timedelta
+    from web.yayin import denetle, gecikme
+    an = datetime.now(timezone.utc)
+    assert gecikme(None, an) and not gecikme(an.isoformat(), an)
+    assert gecikme((an-timedelta(hours=3)).isoformat(), an)
+    veri = {"olusturulma": an.isoformat(), "olaylar": [
+        {"son_haber": (an-timedelta(hours=2)).isoformat()},
+        {"son_haber": (an+timedelta(hours=1)).isoformat()}]}
+    son, uyarilar = denetle(veri, cikti, an)
+    assert son == an-timedelta(hours=2) and len(uyarilar) == 2
+    for liste in ([], veri["olaylar"][1:]):
+        try:
+            denetle(dict(veri, olaylar=liste), cikti, an)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Geçerli olay olmadan yayın kabul edildi")
+    assert 'id="akis-uyari"' in index and 'id="akis-uyari"' in merkez
     assert 'id="brifing"' in merkez and 'src="brifing.js"' in merkez
     assert (cikti / "brifing.js").is_file() and 'id="haftalik"' in merkez
     assert 'id="bilgi"' in merkez and 'src="ag.js"' in merkez

@@ -186,9 +186,11 @@ def bot_olustur():
     return Bot(token, chat_id)
 
 
-def bildir(con, ayar, bot=None, kurallar: Kurallar | None = None, bekleme: float = 1.0) -> int:
+def bildir(con, ayar, bot=None, kurallar: Kurallar | None = None, bekleme: float = 1.0, *, durum=None) -> int:
     """Uyan olayları gönderir, gönderilen mesaj sayısını döndürür. bot None ise .env'den oluşturulur."""
     bot = bot or bot_olustur()
+    if durum is not None:
+        durum["telegram"] = "etkin" if bot else "yapılandırılmamış"
     if not bot:
         return 0
     kurallar = kurallar or Kurallar.yukle()
@@ -234,6 +236,8 @@ def bildir(con, ayar, bot=None, kurallar: Kurallar | None = None, bekleme: float
         try:
             mid = bot.gonder(metin, yanitlanan=k["mesaj_id"] if k else None)
         except Exception as h:
+            if durum is not None:
+                durum["telegram"] = "gönderim hatası"
             log.warning("Telegram mesajı gönderilemedi (olay %s): %s", o["id"], type(h).__name__)
             break  # ağ / anahtar sorunu: kalanlar bir sonraki tura
         con.execute("INSERT OR REPLACE INTO bildirim (olay_id, kaynak_sayisi, mesaj_id, zaman) VALUES (?,?,?,?)",

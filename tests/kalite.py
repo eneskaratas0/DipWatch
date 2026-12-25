@@ -14,7 +14,8 @@ def main():
         ("Paket uyumu", [*python, "pip", "check"]),
         ("Python sözdizimi", [*python, "compileall", "-q", "-f", "collector", "teknoloji",
                               "web", "tests", "test_feeds.py", "veri_kalite.py", "kaynak_sagligi.py"]),
-        ("JavaScript sözdizimi", ["node", "--check", "web/statik/filtre.js"]),
+        *((f"JavaScript {js.name}", ["node", "--check", str(js)]) for js in sorted((KOK / "web/statik").glob("*.js"))),
+        ("Araştırma merkezi", ["node", "--test", "tests/arsiv.test.cjs"]),
         ("Birim testleri", [*python, "unittest", "discover", "-s", "tests", "-t", ".", "-v"]),
     ]
     # calistir() ve işlev tabanlı testler unittest keşfine dahil değildir.

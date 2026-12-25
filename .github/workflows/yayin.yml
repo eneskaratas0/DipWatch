@@ -5,7 +5,7 @@ name: Topla ve yayınla
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "13,43 * * * *"
   workflow_dispatch:
   push:
     branches-ignore: [gh-pages]
@@ -116,6 +116,9 @@ jobs:
         with:
           path: data
           key: dipwatch-db-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Yayın dosyalarını ve haber güncelliğini denetle
+        run: python -m web.yayin
 
       - name: gh-pages dalına yayınla
         uses: peaceiris/actions-gh-pages@v4

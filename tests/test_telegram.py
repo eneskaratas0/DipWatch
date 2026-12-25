@@ -33,7 +33,9 @@ def tur(feeds, db_yolu, bot, kurallar):
     ayar.veritabani = db_yolu
     ana.tur(ayar, client=False, gom=False, bot=False)
     con = db.baglan(db_yolu)
-    n = telegram.bildir(con, ayar, bot=bot, kurallar=kurallar, bekleme=0)
+    durum = {}
+    n = telegram.bildir(con, ayar, bot=bot, kurallar=kurallar, bekleme=0, durum=durum)
+    assert durum["telegram"] == ("gönderim hatası" if bot.hata else "etkin")
     con.close()
     return n
 
