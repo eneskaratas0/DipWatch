@@ -58,13 +58,15 @@ def anlam_ozeti(haberler, model):
     return {"model": model, "kod": base64.b64encode(kod.tobytes()).decode("ascii")}
 
 
-def olaylari_getir(con, saat: int, model=None):
-    simdi = datetime.now(timezone.utc)
+def olaylari_getir(con, saat: int, model=None, *, simdi=None, haric=()):
+    simdi = simdi or datetime.now(timezone.utc)
     sinir = (simdi - timedelta(hours=saat)).isoformat()
     sonuc = []
     for o in con.execute(
             """SELECT * FROM olay WHERE birlesti IS NULL AND haber_sayisi > 0 AND guncelleme >= ?
                ORDER BY COALESCE(onem, 0) DESC, kaynak_sayisi DESC, guncelleme DESC""", (sinir,)):
+        if o["id"] in haric:
+            continue
         haberler = [dict(r) for r in con.execute(
             """SELECT kaynak, bolge, dil, baslik, ozet, link, yayin, eklenme, icerik_turu, vektor
                FROM haber WHERE olay_id=? ORDER BY yayin, id""", (o["id"],))]
@@ -96,12 +98,20 @@ def olaylari_getir(con, saat: int, model=None):
 
 
 def yaz(con, ayar):
-    olaylar = olaylari_getir(con, ayar.export_saat, getattr(ayar, "gomme_modeli", None))
+    an = datetime.now(timezone.utc)
+    model = getattr(ayar, "gomme_modeli", None)
+    olaylar = olaylari_getir(con, ayar.export_saat, model, simdi=an)
+    # Ana akışın süresini değiştirmeden yedi takvim gününün kalanını tamamla.
+    ek = olaylari_getir(con, 168, model, simdi=an, haric={o["id"] for o in olaylar}) if ayar.export_saat < 168 else []
+    for o in ek:
+        o["kaynaklar"] = o["kaynaklar"][-1:]
+        o.pop("kronoloji", None)
+        o.pop("dogrulama", None)
     hafiza.bagla(con, olaylar)
     ayar.cikti_klasoru.mkdir(parents=True, exist_ok=True)
-    simdi = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    simdi = an.isoformat(timespec="seconds")
     (ayar.cikti_klasoru / "events.json").write_text(
-        json.dumps({"olusturulma": simdi, "olaylar": olaylar,
+        json.dumps({"olusturulma": simdi, "olaylar": olaylar, "brifing_ek": ek,
                     "kaynak_profilleri": dogrulama.kaynak_profilleri(olaylar)}, ensure_ascii=False, indent=1),
         encoding="utf-8")
 

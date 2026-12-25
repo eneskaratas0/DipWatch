@@ -39,6 +39,8 @@ def calistir():
     assert 'href="olay/2.html"' not in index and "5 Ekim 2026, Pazartesi" not in index
     merkez = (cikti / "arastirma.html").read_text(encoding="utf-8")
     assert 'href="arastirma.html"' in index and 'data-veri="' in index
+    assert 'id="brifing"' in merkez and 'src="brifing.js"' in merkez
+    assert (cikti / "brifing.js").is_file() and 'id="haftalik"' in merkez
     assert 'id="bilgi"' in merkez and 'src="ag.js"' in merkez
     assert (cikti / "ag.js").exists() and 'id="bag-form"' in merkez
     assert 'id="katalog"' in merkez and "ornek.test/bbc/1" in merkez

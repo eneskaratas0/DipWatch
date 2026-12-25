@@ -236,12 +236,32 @@ def arsiv_verisi(o):
                 kaynaklar=[[k["kaynak"], k["baslik"], guvenli_link(k["link"])] for k in o["kaynaklar"]])
 
 
-def arastirma_sayfasi(olaylar):
-    katalog = json.dumps([arsiv_verisi(o) for o in olaylar], ensure_ascii=False)
+def brifing_verisi(o):
+    puan = o.get("oncelik") or {}
+    return dict(puan=int(puan.get("puan") or o.get("onem") or 0),
+                sayi=int(o["kaynak_sayisi"]), tr=bool(puan.get("turkiye") or o["bolge"] == "turkiye"),
+                incele=bool(puan.get("inceleme")), kritik=bool(puan.get("kritik_aday")))
+
+
+def arastirma_sayfasi(olaylar, tarih="", ek=()):
+    katalog = json.dumps([dict(arsiv_verisi(o), **brifing_verisi(o)) for o in olaylar], ensure_ascii=False)
+    onceki = json.dumps([dict(arsiv_verisi(o), **brifing_verisi(o)) for o in ek], ensure_ascii=False)
     govde = f"""<div class="hibrit merkez">
   <div class="sayfa-bas"><h1>Araştırma merkezi</h1>
   <p class="alt">Kayıtlar bu tarayıcıda ve bu site adresinde saklanır. Tarayıcı verilerini silmeden önce yedek al.</p></div>
   <noscript>Arşivi kullanmak için JavaScript gerekli.</noscript>
+  <section class="kart brifing" id="brifing" data-tarih="{escape(tarih or '')}">
+    <div class="brif-ust"><h2>Stratejik brifing</h2>
+      <div role="group" aria-label="Rapor dönemi"><button id="gunluk" aria-pressed="true">Günlük</button>
+      <button id="haftalik" aria-pressed="false">Haftalık</button></div>
+    </div>
+    <div hidden id="ek-olay">{escape(onceki)}</div>
+    <div id="rapor"></div>
+    <button id="rapor-indir">Raporu indir (.txt)</button>
+    <a href="#takip">Takibi düzenle</a>
+    <a href="#bilgi">Bilgi ağına git</a>
+  </section>
+  <script src="brifing.js"></script>
   <section class="kart bilgi" id="bilgi" aria-label="Bilgi ağı">
     <h2>Bilgi ağı</h2>
     <p>Bir olay seç veya ülke ve aktör dosyalarında kayıtlarını tarih sırasıyla incele.</p>
@@ -267,7 +287,7 @@ def arastirma_sayfasi(olaylar):
   </div>
   <p id="anlam-ipucu" hidden>Kavramlar ve benzer haberler birlikte aranır. Notlar yalnızca bu tarayıcıda taranır. Benzerlik, haberlerin aynı olayı anlattığını kanıtlamaz.</p>
   <div id="akis-sonuc" hidden></div>
-  <details class="ayar"><summary>Favori ülkeler ve konular</summary>
+  <details class="ayar" id="takip"><summary>Favori ülkeler ve konular</summary>
     <p>Virgülle ayır. Favorilerim, kayıtlarında bu ülkelerden veya konulardan biriyle eşleşenleri gösterir.</p>
     <form id="tercih"><label>Ülkeler<input name="ulkeler" placeholder="Türkiye, İran"></label>
     <label>Konular<input name="konular" placeholder="Enerji, diplomasi"></label>
@@ -722,7 +742,7 @@ def olustur(girdi: Path, cikti: Path) -> int:
     for dosya in STATIK.iterdir():
         shutil.copy(dosya, cikti / dosya.name)
 
-    (cikti / "arastirma.html").write_text(arastirma_sayfasi(olaylar), encoding="utf-8")
+    (cikti / "arastirma.html").write_text(arastirma_sayfasi(olaylar, olusturulma, veri.get("brifing_ek", [])), encoding="utf-8")
     (cikti / "index.html").write_text(
         liste_sayfasi("Günlük brifing", olaylar, "", olusturulma, secili="", serit=True), encoding="utf-8")
     # Tek kaynaklı olaylar (çoğunluk) performans için ana listeden çıkarılır, ayrı bir arşiv

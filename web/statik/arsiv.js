@@ -197,7 +197,9 @@
     render();
     document.getElementById("kayit-" + id)?.scrollIntoView({block:"start"});
   });
+  const briefing = window.DipWatchBrifing?.mount(snapshots, download);
   function render() {
+    briefing?.(data);
     graph?.(data);
     const query = el("tara").value.trim();
     const enabled = semantic && el("anlamli").getAttribute("aria-pressed") === "true";

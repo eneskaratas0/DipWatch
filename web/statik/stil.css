@@ -401,3 +401,17 @@ body:has(.hibrit, .olay-sayfa) .logo::before { content: "◉"; color: var(--muhu
 .kiyas { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; }
 .kiyas section { border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px; }
 .kiyas h3 { font-size: 16px; margin: 8px 0; }
+
+.brif-ust { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.brif-ust h2 { margin: 0; }
+.brifing h3 { margin: 24px 0 6px; font-size: 18px; }
+.brifing > a { display: inline-block; padding: 12px; font-size: 14px; }
+#rapor { font-size: 16px; margin: 14px 0 20px; }
+#rapor > strong { display: block; padding: 14px; border-radius: 12px; background: var(--kagit); }
+.brif-satir { border-bottom: 1px solid var(--cizgi); padding: 12px 0; }
+.brif-satir a { font-weight: 600; text-decoration: none; }
+.brif-satir a:hover { text-decoration: underline; }
+#rapor small { display: block; margin: 4px 0; }
+.gun-cubuk { display: grid; grid-template-columns: repeat(auto-fit,minmax(100px,1fr)); gap: 8px; }
+.gun-cubuk meter { width: 100%; }
+.gun-cubuk span { display: block; font-size: 13px; }
